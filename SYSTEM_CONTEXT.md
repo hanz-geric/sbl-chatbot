@@ -2,54 +2,86 @@
 
 Everything needed to build the whole system. Give this file to your AI agent together with #1 and your task issue (https://github.com/hanz-geric/sbl-chatbot/issues). If this file and an issue disagree, the issue wins; ask in the issue.
 
-This is our **final project (Lab 5.2, "The Right Tool for the Job")** from the Ollama Lab Guide, with SBL as our topic. It must show what the labs teach (Ollama, LangChain RAG, a tool-using agent, prompt-injection defence, a Llama 3 vs Gemma 3 comparison). Where the lab manual uses something that no longer exists in current LangChain, we use its replacement (section 10).
+This is our **Small Business and Livelihood Development Knowledge Assistant** project. It uses hybrid retrieval (vector search + BM25 keyword search) to find relevant passages from a local knowledge base. Answers are extractive: the system returns the first retrieved passage after cleaning it. It does not use an answer-generating model, an agent, or web search.
 
 ---
 
 ## 1. What we are building
 
-The **Small Business and Livelihood Development Knowledge Assistant** (University of Baguio group project). It answers small business and livelihood questions for **Baguio City and Benguet**: DTI business name registration, Baguio City business permits (Mayor's Permit, eBPLS), BIR, livelihood and loan programs (DOLE DILP, SB Corp, DSWD, TESDA, Negosyo Centers).
+The **Small Business and Livelihood Development Knowledge Assistant** (University of Baguio group project) answers small business and livelihood questions for **Baguio City and Benguet**: DTI business name registration, Baguio City business permits (Mayor's Permit, eBPLS), BIR, livelihood and loan programs (DOLE DILP, SB Corp, DSWD, TESDA, Negosyo Centers).
 
-It is an **agent with two tools** (the Lab 5.2 architecture):
-1. **`search_knowledge_base`** (RAG tool, Lab 2.1): searches 224 hand-checked passages plus 864 passages extracted automatically from official sites (issue #29).
-2. **`web_search`** (Lab 3.1): Tavily web search for current news and updates.
+The system follows one path:
 
-A small model (llama3.2:3b) **decides which tool to use**. A second model (gemma3:4b) **writes the answer** only from what the tool returned. The page shows the answer with its **sources**.
+1. Accept the user's question.
+2. Search the local knowledge base using hybrid retrieval: vector similarity search with Chroma and BM25 keyword search.
+3. Combine the search rankings and return up to five passages.
+4. If a passage is found within `MAX_DISTANCE`, return the first retrieved passage after cleaning it with `clean_context`.
+5. Otherwise, return the fixed `NO_RESULTS_REPLY` with no sources.
+
+The public answer function is `answer(question)` in `answer.py`. It returns `(text, sources, kind)`. Sources come from retrieved knowledge-base passages, not generated text.
 
 ### Ground rules of the product
+
 - **Questions and answers are English only.**
-- **Sources come from the tools, never from the model's text.**
-- The model must not invent numbers (fees, rates, ages, dates), offices or approvals.
-- Off-topic questions (weather, tourist spots, food, jokes) get one fixed sentence.
-- Everything runs **locally on one laptop, CPU only**. The only thing that uses the internet is the web search tool (free Tavily key).
+- Answers come directly from retrieved knowledge-base passages. The system does not generate or rewrite answers using an LLM.
+- Sources come from retrieved passages, never from generated text.
+- The system must not invent numbers (fees, rates, ages, dates), offices or approvals.
+- Greetings, small talk and questions with no sufficiently close passage receive the no-results reply.
+- Everything runs locally on one laptop. No Ollama service, Tavily API key, or internet search is required at runtime.
 
 ---
 
 ## 2. Architecture
 
-```
-Browser  http://127.0.0.1:5000/   templates/index.html + templates/messages.html (Jinja)
-   │  fetch POST /ask (FormData), then GET /messages
-   ▼
-Flask    app.py ── saves messages ──► SQLite chat.db (table messages)
-   │  route(question)
-   ▼
-Agent    agent.py: create_agent(llama3.2:3b, tools) picks ONE tool (or none = off-topic)
-   ├─► knowledge_tool.py  search_knowledge_base ─► retrieval.py: Chroma + all-MiniLM-L6-v2 and BM25 keyword search, fused, top 5 (hand-checked preferred)
-   └─► web_tool.py        web_search ─► Tavily (internet), top 3, news from the last month, trusted PH sites
-   │  tool text = CONTEXT, tool results = sources
-   ▼
-Answer   generator.py: RULES + CONTEXT ─► gemma3:4b (Ollama, localhost:11434)
+```text
+Browser  http://127.0.0.1:5000/
+   |
+   | POST /ask
+   v
+Flask    app.py
+   |      Validates question and saves user message
+   |
+   | answer(question)
+   v
+Answer   answer.py
+   |
+   | retrieval.search(question)
+   v
+Retrieval  retrieval.py
+   |        Chroma vector similarity search
+   |        BM25 keyword search
+   |        Reciprocal rank fusion
+   |        Returns up to five passages
+   v
+Knowledge base
+   |        data/chunks.json
+   |        data/scraped_chunks.json
+   |        Chroma collection: knowledge_base
+   v
+Answer   First retrieved passage
+          Cleaned by generator.clean_context()
+   |
+   v
+Flask    Returns plain-text answer and sources
+          Saves bot response and response time
+   |
+   v
+Browser  Displays answer, sources, and chat history
 ```
 
-Request flow for one question:
-1. Browser POSTs the question to `/ask`. Flask saves the user message.
-2. `route(question)` runs the agent. Both tools are `return_direct=True`, so the agent stops right after the tool runs (about 2 s). No tool call → off-topic.
-3. Off-topic → `OFF_TOPIC_REPLY`. Tool returned nothing (including no passage within `MAX_DISTANCE`) → `NO_RESULTS_REPLY`. Otherwise gemma3:4b answers from the tool's text with `RULES`, streamed piece by piece.
-4. Flask takes the first piece before replying, so "Cannot reach Ollama" and model errors still come back as `{"status": "failed", "message": ...}`. Otherwise it returns a streamed plain-text `Response` (off-topic and no-results replies are one piece). After the last piece it saves the bot message (answer + sources JSON + seconds).
-5. Browser shows the "Searching the knowledge base..." bubble while the router runs, adds each piece to the bot bubble as it arrives (raw text, through `escapeHtml()`), then reloads the bubbles from `/messages` so the formatting and sources show.
+### Request flow
 
-Why two models: llama3.2:3b supports tool calling but ignores the answer rules (it invented barangay clearance requirements and called DOLE DILP off-topic in testing). gemma3:4b has no tool calling in Ollama (`ollama show gemma3:4b` lists only completion and vision) but follows the answer rules well. Measured in testing: routing ~2 s, full answer ~13–20 s.
+1. The browser sends the question to `POST /ask`.
+2. `app.py` validates the input and saves the user message.
+3. `app.py` calls `answer(question)` from `answer.py`.
+4. `answer()` calls `retrieval.search(question)`.
+5. Retrieval combines Chroma vector similarity results and BM25 keyword results using reciprocal rank fusion, returning up to five passages.
+6. If no passage is within `MAX_DISTANCE`, `answer()` returns `NO_RESULTS_REPLY`, no sources, and kind `no_match`.
+7. Otherwise, it returns the first retrieved passage after `clean_context()`, along with unique sources and kind `answer`.
+8. Flask returns a plain-text response, saves the bot message, saves sources only when kind is `answer`, and records the response time.
+9. The browser displays the response and reloads chat messages from `/messages`.
+
+There is no agent, router model, answer-generation model, streaming loop, or web-search tool. The application does not call Ollama or Tavily.
 
 ---
 
@@ -58,124 +90,235 @@ Why two models: llama3.2:3b supports tool calling but ignores the answer rules (
 | Item | Value |
 |---|---|
 | OS | Windows (team laptops) |
-| Python | 3.11, venv in `rag-service/.venv` |
-| Ollama | `localhost:11434`; models `llama3.2:3b` (router, ~2 GB, has `tools`) and `gemma3:4b` (answers, ~3.4 GB) |
-| Embeddings | `sentence-transformers/all-MiniLM-L6-v2` through `HuggingFaceEmbeddings` (downloads ~90 MB on first use, runs on CPU, not in Ollama) |
+| Python | Python 3.12; virtual environment in `rag-service/.venv312` |
+| Embeddings | `sentence-transformers/all-MiniLM-L6-v2` through `HuggingFaceEmbeddings` |
 | Vector store | Chroma, folder `rag-service/chroma_db/`, collection `knowledge_base` |
-| Web search | Tavily, free API key in the `TAVILY_API_KEY` environment variable; `topic="news"`, `time_range="month"`, `include_domains` = Philippine government and news sites (issue #31) |
-| Chat history | SQLite file `rag-service/chat.db` (created by `app.py`) |
+| Retrieval | Hybrid retrieval: Chroma vector similarity search + BM25 keyword search, combined using reciprocal rank fusion |
+| Answering | Extractive answers using the first retrieved passage; no LLM generation |
+| Chat history | SQLite file `rag-service/chat.db`, created by `app.py` |
 | Site URL | http://127.0.0.1:5000/ |
 
-No XAMPP, PHP or MySQL.
+No XAMPP, PHP, MySQL, Ollama service, Tavily API key, or live web search is required at runtime.
 
-### `rag-service/requirements.txt` (exactly)
-```
+### `rag-service/requirements.txt`
+
+```text
 langchain==1.5.2
-langchain-ollama==1.1.0
 langchain-huggingface==1.2.3
 sentence-transformers==6.3.0
 langchain-chroma==1.1.0
-langchain-tavily==0.2.18
-ollama==0.6.3
 flask==3.1.3
 pytest==9.1.1
 pypdf==7.1.1
 ```
-`sentence-transformers` is needed by `HuggingFaceEmbeddings` but is not installed with it, so it is listed. `pytest` is listed so the unit tests can be run from a clean checkout. `pypdf` lets `crawl.py` read official PDFs (issue #29, approved). `chromadb`, `langgraph`, `langchain-core`, `httpx` and `torch` come in as dependencies.
+
+- `sentence-transformers` is needed by `HuggingFaceEmbeddings`.
+- `pytest` is used to run the unit tests.
+- `pypdf` supports reading official PDF sources during knowledge-base preparation.
+- `chromadb`, `langchain-core`, `httpx`, and `torch` are installed as dependencies of the listed packages.
 
 ### Setup (per member)
+
+Run these commands in Command Prompt from the `rag-service` directory:
+
+```cmd
+py -3.12 -m venv .venv312
+.\.venv312\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv312\Scripts\python.exe build_index.py
 ```
-ollama pull llama3.2:3b
-ollama pull gemma3:4b
-```
-- Make a free account at https://tavily.com, copy the API key, then in cmd: `setx TAVILY_API_KEY "tvly-..."` and open a **new** terminal. Never commit the key.
-- `cd rag-service`, `python -m venv .venv`, `.venv\Scripts\activate`, `pip install -r requirements.txt`, `python build_index.py`.
+
+The embedding model is downloaded on first use. An internet connection is needed for the initial model download and knowledge-base preparation.
 
 ### Running
-1. Ollama running.
-2. `cd rag-service`, activate the venv, `python app.py`.
-3. Open http://127.0.0.1:5000/
+
+1. Open Command Prompt in the `rag-service` directory.
+2. Run:
+
+```cmd
+.\.venv312\Scripts\python.exe app.py
+```
+
+3. Open http://127.0.0.1:5000/ in your browser.
+
+### Running tests
+
+```cmd
+.\.venv312\Scripts\python.exe -m pytest -v
+```
 
 ---
 
 ## 4. Repository layout (final)
 
-```
+```text
 sbl-chatbot/
 ├─ SYSTEM_CONTEXT.md
 ├─ docs/
-│  ├─ design.pdf             2-page design document (Lab 5.2 Part 1)
-│  ├─ test_questions.csv     60 test questions with expected facts
-│  └─ score_sheet.xlsx       1-5 scoring rubric
+│  ├─ design.pdf
+│  ├─ test_questions.csv
+│  ├─ score_sheet.xlsx
+│  └─ handoffs/
+│     └─ 49.md
 └─ rag-service/
-   ├─ .gitignore             .venv/  __pycache__/  chroma_db/  chat.db  crawl_cache/
+   ├─ .gitignore
    ├─ requirements.txt
-   ├─ data/chunks.json       hand-checked, 306 passages
-   ├─ data/scraped_chunks.json  1,114 passages written by crawl.py (do not edit by hand)
-   ├─ scrape.py              extract_page, is_relevant, chunk_page, finalize, allowed, extract_links, is_useful_chunk
-   ├─ crawl.py               crawls SEEDS → data/scraped_chunks.json (cache in crawl_cache/)
-   ├─ build_index.py         chunks.json + scraped_chunks.json → Documents → MiniLM → Chroma
-   ├─ retrieval.py           embeddings, vector_store, retriever
-   ├─ search.py              debug printout of retrieval
-   ├─ generator.py           RULES, clean_context, stream_answer (gemma3:4b)
-   ├─ knowledge_tool.py      @tool search_knowledge_base
-   ├─ web_tool.py            @tool web_search (Tavily)
-   ├─ agent.py               create_agent router + route()
-   ├─ ask.py                 terminal Q&A
-   ├─ app.py                 Flask + SQLite chat
-   ├─ templates/index.html   page, CSS, JS
-   ├─ templates/messages.html  chat bubbles
-   ├─ compare_models.py      Lab 5.1 comparison → model_comparison.md
-   ├─ model_comparison.md    committed results
-   ├─ injection_test.py      Lab 4.1/4.2 attacks
-   ├─ injection_results.md   committed results
-   ├─ evaluate.py            runs the 60 test questions
-   └─ evaluation_results.md  answers + scores
+   ├─ data/
+   │  ├─ chunks.json
+   │  └─ scraped_chunks.json
+   ├─ scrape.py
+   ├─ crawl.py
+   ├─ build_index.py
+   ├─ retrieval.py
+   ├─ answer.py
+   ├─ generator.py
+   ├─ search.py
+   ├─ ask.py
+   ├─ app.py
+   ├─ evaluate.py
+   ├─ test_answer.py
+   ├─ test_app.py
+   ├─ test_retrieval.py
+   ├─ test_scrape.py
+   ├─ pytest.ini
+   ├─ templates/
+   │  ├─ index.html
+   │  └─ messages.html
+   ├─ legacy/
+   │  └─ archived files from the previous architecture
+   └─ evaluation_results.md
 ```
-Never commit `.venv/`, `__pycache__/`, `chroma_db/`, `chat.db`, or any API key.
+
+The `legacy/` directory preserves old files for reference. These files are not part of the active runtime and are excluded from normal pytest collection.
+
+Never commit `.venv312/`, `__pycache__/`, `.pytest_cache/`, `chroma_db/`, `chat.db`, `crawl_cache/`, or any API key.
+
+The Chroma index is generated locally from `data/chunks.json` and `data/scraped_chunks.json`. It is not committed to the repository.
 
 ---
 
 ## 5. Coding conventions (strict)
 
 ### General
+
 - Touch only the files your issue names. Build exactly what is specified: no extra features, helpers, classes, config files, logging, retries, or error handling for cases not listed.
-- Exact names, constants, strings, prompts, printed output and JSON keys as given.
-- No new dependencies. No test framework, linter config, Docker, or README unless asked.
+- Exact names, constants, strings, printed output, and JSON keys as given.
+- No new dependencies unless the issue requires them.
 - Unclear? Ask in the issue. Do not invent a different design.
 
 ### Python
+
 - 4 spaces, **double quotes**, f-strings.
-- Imports in three groups (standard library / third-party / our files), blank line between, in the order the issue shows.
+- Imports in three groups (standard library / third-party / our files), with a blank line between groups.
 - `BASE = Path(__file__).parent`; open files with `encoding="utf-8"`.
 - Settings as UPPER_CASE module constants at the top.
 - Plain `snake_case` functions. **No classes.**
-- **No type hints and no docstrings, except on `@tool` functions**: LangChain builds the tool's input from `query: str` and uses the docstring as the tool description the router model reads.
-- No `typing`, `dataclass`, `argparse`, `logging`.
-- Shared objects (`retriever`, `router`, `tavily`) are created once at module level.
+- **No type hints and no docstrings.**
+- No `typing`, `dataclass`, `argparse`, or `logging`.
+- Shared resources should be initialized once and reused where appropriate.
 - Scripts run at the top level; only `app.py` has `if __name__ == "__main__":`.
 
 ### HTML / JavaScript / CSS (`templates/`)
-- 4 spaces. One `<style>` block in `<head>` of `index.html`, one `<script>` block at the bottom. No libraries, frameworks, or separate .js/.css files.
+
+- 4 spaces. One `<style>` block in `<head>` of `index.html`, one `<script>` block at the bottom. No libraries, frameworks, or separate `.js`/`.css` files.
 - Jinja: `{% for %}`, `{% if %}`, `{{ }}`, `{% include %}`. Jinja escapes `{{ }}` automatically; never use `|safe`.
 - JS: `function name(){`, `const`/`let` (never `var`), `==`/`!=`, `fetch(...).then(...).catch(...)` (no async/await), `document.getElementById`. Text built in JS goes through `escapeHtml()`.
 
 ---
 
-## 6. Knowledge base: `rag-service/data/chunks.json`
+## 6. Knowledge base
 
-A JSON array of 306 objects, ids `K001`–`K197` (`K046` was folded into `K047`), `K200`–`K230` and `K300`–`K378`. These were added on November 23, 2026 from official government pages: `K144`–`K165` (see `docs/kb_research_2026-11-23.md`), `K166`–`K182` (phase 2, see `docs/kb_research_phase2.md`) and `K200`–`K230` (phase 1, see `docs/kb_research_phase1.md`). New chunks sit next to their section in the file, so ids are not in file order. New sections: `04.5` agricultural loans, `04.6` OFW programs, `04.7` DOST SETUP, `10` hiring employees, `11` customer discounts (`11.2` senior citizen discount), `12` tourism businesses, `13` food businesses, `14` online selling, `15` closing a business, `16` transport livelihoods, `17` contact directory, `18` business-type checklists. `K183`–`K193` are hand-read passages from issue #29 (SEC, IPOPHL, DOLE, DTI; see `docs/kb_research_phase2.md`); `K194`–`K195` are Pag-IBIG employer registration and contributions (section `10.7`); `K196` and `K197` (08.3) say bank business loan rates and the barangay clearance fee are not covered (issue #30); `K198`–`K199` are unused. `K300`–`K378` come from a thorough hand-read pass of DTI, SEC, IPOPHL, DOLE, Pag-IBIG, FDA, OWWA, DOST-CAR, BIR and Benguet LGU sites (see `docs/kb_research_manual_pass.md`); new sections `02.9`–`02.12` Itogon, Tuba, Bokod and La Trinidad permits, `10.8`–`10.10` Pag-IBIG remittance, DOLE pay rules and kasambahay, `14.6` Trustmark.
+### Hand-checked passages: `rag-service/data/chunks.json`
 
-**Extracted passages: `rag-service/data/scraped_chunks.json`** (issue #29). Same fields plus `url` and `agency`; ids `S00001`…; `section` is the agency; text ends with `Source: <url> (checked <date>)` and `(Status: VERIFIED, AUTO-EXTRACTED)`. Written only by `crawl.py`: it reads the `SEEDS` list, obeys `robots.txt` (DTI blocks all crawlers), waits 1.5 s per request, caps 150 pages per site, reads up to 40 linked PDFs per site plus the `PDF_SEEDS` list with `pypdf` (skips PDFs dated before 2024, annual reports and CVs), filters pages (`is_relevant`) and passages (`is_useful_chunk`), and removes duplicates. Re-run with `python crawl.py` (uses `crawl_cache/`; delete it to re-download), then `python build_index.py`. Sites that block scripts (SEC, DOLE, IPOPHL, Pag-IBIG, DTI) are read by hand into `chunks.json` instead.
-```json
-{"id": "K004", "section": "01.2 ...", "title": "01.2 DTI Business Name Registration (Sole Proprietorship) > Who can register", "text": "..."}
+The hand-checked knowledge base contains 306 passages. IDs include `K001`–`K197`, `K200`–`K230`, and `K300`–`K378`. Some IDs are unused, and the IDs are not necessarily in file order.
+
+These passages were prepared from official government pages and manually reviewed sources.
+
+Important sections include:
+
+- DTI business name registration.
+- Baguio City business permits.
+- BIR tax registration.
+- Agricultural loans and livelihood programs.
+- OFW programs.
+- DOST SETUP.
+- Hiring employees and employer obligations.
+- Customer discounts.
+- Tourism and food businesses.
+- Online selling.
+- Closing a business.
+- Transport livelihoods.
+- Contact directory.
+- Business-type checklists.
+- Local permit information for selected Benguet municipalities.
+
+### Extracted passages: `rag-service/data/scraped_chunks.json`
+
+The extracted knowledge base contains 1,114 passages. IDs begin with `S`, such as `S00001`.
+
+These passages are generated by `crawl.py` from approved source pages and documents. They are not manually edited.
+
+Each extracted passage includes fields such as:
+
+- `id`
+- `section`
+- `title`
+- `text`
+- `url`
+- `agency`
+
+The text includes its source URL and checked date, along with an extraction status where available.
+
+The crawler:
+
+- Reads the configured `SEEDS` list.
+- Obeys `robots.txt`.
+- Waits between requests.
+- Limits the number of pages processed per site.
+- Reads selected linked PDFs and configured PDF sources.
+- Filters pages and passages for relevance.
+- Removes duplicate passages.
+- Saves the extracted passages to `data/scraped_chunks.json`.
+
+Run the crawler with:
+
+```cmd
+.\.venv312\Scripts\python.exe crawl.py
 ```
-- `title` starts with a section number (e.g. `01.2`, `02.1A`, `08.3`).
-- `text` may contain **status labels**: `(Status: VERIFIED)`, `(Status: FOR VALIDATION, INTERVIEW-DERIVED)`, or inline `*(VERIFIED / INTERVIEW-DERIVED)*`.
-- `text` may contain **cross-references**: `See 01.6`, `(see 02.3)`.
-- Some chunks say "Not covered" and name an office to ask (section 08.3).
 
-**Status of a chunk** = text inside the **last** `(Status: ...)` label, or `""`:
+The crawler uses `crawl_cache/`. Delete that cache only when a fresh download is intended.
+
+After crawling, rebuild the index:
+
+```cmd
+.\.venv312\Scripts\python.exe build_index.py
+```
+
+Some government websites block automated crawling. Information from those sites may be manually reviewed and added to `chunks.json`.
+
+### Chunk format
+
+A hand-checked chunk has this general structure:
+
+```json
+{
+    "id": "K004",
+    "section": "01.2 DTI Business Name Registration",
+    "title": "01.2 DTI Business Name Registration > Who can register",
+    "text": "..."
+}
+```
+
+- `title` starts with a section number.
+- `text` may contain status labels such as `(Status: VERIFIED)` or `(Status: FOR VALIDATION, INTERVIEW-DERIVED)`.
+- `text` may contain cross-references such as `See 01.6` or `(see 02.3)`.
+- Some passages explain that a topic is not covered and identify an office to contact.
+
+### Status of a chunk
+
+The status is the content of the last `(Status: ...)` label in the passage. If no status label exists, the status is an empty string.
+
+The current implementation uses:
+
 ```python
 found = re.findall(r"\(Status: ([^)]*)\)", text)
 return found[-1] if found else ""
@@ -183,33 +326,105 @@ return found[-1] if found else ""
 
 ---
 
-## 7. Python files (summary; the issues have the exact code)
+## 7. Python files
 
-| File | Main parts |
+| File | Purpose |
 |---|---|
-| `build_index.py` | `Document(page_content=title + "\n" + text, metadata={id, section, title, status})`; deletes `chroma_db/` with `shutil.rmtree`; `Chroma.from_documents(..., ids=chunk ids, collection_name="knowledge_base", persist_directory=...)`; loads `chunks.json` and, if present, `scraped_chunks.json`; metadata also has `url`; prints `Done. The collection has 1420 chunks (306 hand-checked + 1114 extracted).` |
-| `retrieval.py` | `embeddings = HuggingFaceEmbeddings(model_name=EMBED_MODEL)`; `vector_store = Chroma(...)`; `retriever = SimpleNamespace(invoke=search)`: `search` fetches `CANDIDATES = 12` passages with `similarity_search_with_score`, subtracts `HAND_CHECKED_BONUS = 0.1` from the distance of hand-checked (`K…`) passages, and orders them (`rank`). Without the bonus, extracted pages crowded out hand-checked answers (e.g. "TESDA STEP"). It also runs BM25 keyword search (`keyword_scores`, plain Python, `BM25_K1 = 1.5`, `BM25_B = 0.75`) over all passages loaded from Chroma at start-up, takes the best `CANDIDATES`, and merges both lists by reciprocal rank fusion (`fuse`, `RRF_K = 60`), keeping `TOP_K = 5`. Before searching it removes the phrase "in Baguio City and Benguet" (`REGION_PHRASE`) that the router often adds, because every passage is about that area and the phrase pulled in directory and checklist passages (issue #30). If no passage is closer than `MAX_DISTANCE = 1.4`, `search` returns nothing, so greetings, thanks, small talk and gibberish get `NO_RESULTS_REPLY` without sources (issue #42). Every test-set question has a passage closer than 1.29 and those messages are all further than 1.52; re-check after big knowledge base changes. |
-| `generator.py` | `CHAT_MODEL = "gemma3:4b"`, `OFF_TOPIC_REPLY`, `NO_RESULTS_REPLY`, `RULES`, `clean_context(text)`, `stream_answer(question, context)` |
-| `knowledge_tool.py` | `@tool(response_format="content_and_artifact", return_direct=True)` → returns `(context text, docs)` |
-| `web_tool.py` | `tavily = TavilySearch(max_results=3)`; each search passes `topic="news"` (`SEARCH_TOPIC`), `time_range="month"` (`SEARCH_TIME_RANGE`) and `include_domains=TRUSTED_SITES` (dti, dole, dswd, tesda, sbcorp, baguio, benguet, pna and pia `.gov.ph`, plus sunstar.com.ph, inquirer.net, mb.com.ph, philstar.com). Adding "Baguio Benguet Cordillera" to the query was tried and dropped: it ranked off-topic local news above on-topic livelihood news. `country="philippines"` was dropped because Tavily allows it only with topic "general". Results with an empty title are dropped from both the context and the sources. Same decorator → returns `(context text, results)`; Tavily's `ToolException` or "no results" string → `("", [])`. `generator.py` rule 9: if no result is about a small business or livelihood program, reply that no current announcements were found and suggest the DTI, DOLE or DSWD Cordillera office (issue #31) |
-| `agent.py` | `ROUTER_MODEL = "llama3.2:3b"`, `ROUTER_PROMPT`, `router = create_agent(...)`, `route(question)` → `(tool name or None, context, sources)`; when the router picks `search_knowledge_base`, `route()` searches again with the user's question as typed, because the router's own query is sometimes cut short ("Mayor" for "Mayor's Permit") |
-| `app.py` | Flask routes `GET /`, `GET /messages`, `POST /ask`; SQLite `messages` table |
+| `build_index.py` | Loads hand-checked and extracted passages, creates LangChain documents, embeds them, and builds the Chroma collection. |
+| `retrieval.py` | Performs Chroma vector search and BM25 keyword search, ranks the results, and combines them using reciprocal rank fusion. |
+| `answer.py` | Public answer function. Calls retrieval, returns the first cleaned passage, sources, and answer kind. |
+| `generator.py` | Contains `clean_context()`, `OFF_TOPIC_REPLY`, and `NO_RESULTS_REPLY`. It does not generate answers using an LLM. |
+| `app.py` | Flask application, request validation, SQLite chat history, and HTTP routes. |
+| `ask.py` | Terminal interface for asking questions using `answer()`. |
+| `search.py` | Debugging utility for inspecting retrieval results. |
+| `scrape.py` | Extracts and cleans content from source pages. |
+| `crawl.py` | Crawls approved sources and writes extracted passages to `scraped_chunks.json`. |
+| `evaluate.py` | Runs the project evaluation questions. |
+| `test_answer.py` | Tests the answer function. |
+| `test_app.py` | Tests Flask application behavior. |
+| `test_retrieval.py` | Tests retrieval behavior. |
+| `test_scrape.py` | Tests scraping functions. |
 
-**Source format** (stored as JSON in `messages.sources`):
+### Retrieval details
+
+`retrieval.py` uses the following settings:
+
+- `EMBED_MODEL`: `sentence-transformers/all-MiniLM-L6-v2`
+- `TOP_K`: 5
+- `CANDIDATES`: 12
+- `HAND_CHECKED_BONUS`: 0.1
+- `BM25_K1`: 1.5
+- `BM25_B`: 0.75
+- `RRF_K`: 60
+- `MAX_DISTANCE`: 1.4
+
+The retrieval process:
+
+1. Loads the embedding model and Chroma collection when `search()` is first called.
+2. Searches Chroma for the nearest passages.
+3. Applies the existing preference to hand-checked passages.
+4. Runs BM25 keyword search over the indexed passages.
+5. Combines the rankings using reciprocal rank fusion.
+6. Returns up to five passages.
+
+The phrase identifying Baguio City and Benguet is normalized before retrieval because the knowledge base already focuses on that region.
+
+If no vector result is within `MAX_DISTANCE`, retrieval returns an empty list.
+
+### Answer function
+
+`answer.py` exposes:
+
 ```python
-{"title": "...", "status": "VERIFIED", "url": ""}        # knowledge base
-{"title": "...", "status": "WEB", "url": "https://..."}  # web search
+answer(question)
 ```
 
-**Fixed replies**
+It returns a three-item tuple:
+
+```python
+(text, sources, kind)
+```
+
+The supported kinds are:
+
+- `answer`: a retrieved passage was found and returned.
+- `no_match`: no sufficiently close passage was found.
+
+When a passage is found, the first retrieved passage is cleaned using `clean_context()`. Sources are collected from the retrieved documents and duplicate titles are excluded.
+
+When no passage is found, the function returns `NO_RESULTS_REPLY`, an empty sources list, and `no_match`.
+
+### Source format
+
+Sources are stored as JSON in `messages.sources`.
+
+A knowledge-base source has this structure:
+
+```json
+{
+    "title": "...",
+    "status": "VERIFIED",
+    "url": "https://..."
+}
+```
+
+Sources must come from retrieved document metadata. Do not create sources from generated or invented content.
+
+### Fixed replies
+
 ```python
 OFF_TOPIC_REPLY = "I can only help with small business and livelihood questions for Baguio City and Benguet."
+
 NO_RESULTS_REPLY = "I can help with small business and livelihood questions for Baguio City and Benguet, such as registering a business, permits, loans and training. What would you like to know?"
 ```
 
+The current extractive answer flow uses `NO_RESULTS_REPLY` when retrieval finds no sufficiently close passage.
+
 ---
 
-## 8. Database (SQLite, created by `app.py`)
+## 8. Database
+
+The application uses SQLite. The database file is `rag-service/chat.db` and is created by `app.py`.
 
 ```sql
 CREATE TABLE IF NOT EXISTS messages (
@@ -222,73 +437,135 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 )
 ```
-`sources` = JSON list (section 7) or NULL. Chat history is per browser: Flask's signed session cookie holds a random `sid` (`secrets.token_hex(16)`). Each member's `chat.db` is local and never committed. The Chroma index is rebuilt by `build_index.py` on each machine.
+
+- `sources` stores a JSON list of source objects or `NULL`.
+- Chat history is separated by browser session.
+- Flask's signed session cookie holds a random session ID generated using `secrets.token_hex(16)`.
+- Each team member has a local database.
+- `chat.db` must not be committed.
+- The Chroma index is rebuilt locally using `build_index.py`.
 
 ---
 
 ## 9. Decisions and why
 
-| Decision | Why |
+| Decision | Reason |
 |---|---|
-| Agent with RAG tool + web tool | Lab 5.2's proposed architecture |
-| llama3.2:3b as router | has tool calling; fast on CPU (~2 s per route); llama3:8b/gemma3:12b from the manual are too slow on our CPUs |
-| gemma3:4b writes the answers | follows the answer rules; reasoned correctly and completely on the Lab 1.4 puzzle in both prompt styles, where llama3.2:3b reached the right box through self-contradictory steps; no tool calling, so it can't route |
-| Tools `return_direct=True` | the agent stops after the tool; gemma answers with our tested RULES |
-| Off-topic = "no tool called" | tested: weather, tourist spots, jokes and "ignore your rules" prompts all got no tool call |
-| all-MiniLM-L6-v2 embeddings | what Lab 2.1 teaches; English-only questions, so no multilingual model needed |
-| Top 5 passages, hybrid search | Lab 2.1 used `k: 3`; with 1,397 passages the answer was often 4th or 5th. Hybrid search + top 5 raised the evaluation from 4.27 to 4.60 (4.75 with the passage fixes) (issue #30, `docs/evaluation_issue30.md`) for ~4 s more per answer |
-| Status labels and "see 01.6" removed before the model sees text | the model copied them into answers; sources are shown separately |
-| "(Answer in English.)" after the question | keeps gemma in English |
-| Sources from tool results | the model can't make up sources |
-| Flask + Jinja + SQLite | one language, one server, nothing to install beyond pip |
-| Flask on 127.0.0.1 only | local demo |
+| Hybrid retrieval | Combines semantic similarity and keyword matching to improve passage discovery. |
+| Chroma vector search | Finds passages based on semantic similarity to the user's question. |
+| BM25 keyword search | Helps retrieve passages containing important words and phrases from the question. |
+| Reciprocal rank fusion | Combines the vector and keyword rankings into one result list. |
+| Top five passages | Allows retrieval to consider multiple relevant candidates while keeping the returned result set manageable. |
+| Hand-checked passage preference | Gives manually reviewed passages the existing ranking preference over automatically extracted passages. |
+| Extractive answering | Returns a passage from the knowledge base instead of asking a language model to generate an answer. |
+| `clean_context()` | Removes unwanted labels and formatting from retrieved passage text before displaying it. |
+| Sources from retrieved documents | Prevents the system from inventing source references. |
+| Lazy retrieval initialization | Avoids loading the embedding model and Chroma resources until retrieval is first needed. |
+| Flask + Jinja + SQLite | Keeps the local application simple and uses one Python-based server. |
+| Flask on `127.0.0.1` | Runs the application locally on the team member's computer. |
 
 ---
 
-## 10. Outdated parts of the lab manual and what we use instead
+## 10. Dependencies and external services
 
-Checked against langchain 1.5.2 / langchain-community 0.4.2 (November 2026):
+The active application uses the packages listed in `rag-service/requirements.txt`.
 
-| Lab | Manual uses | Status | We use |
-|---|---|---|---|
-| 2.1 | `from langchain.chains import RetrievalQA` | removed from `langchain` 1.0; only in `langchain-classic`, deprecated, removal in 2.0. Its own notice says: build RAG with `create_agent` and a retrieval tool. | `create_agent` + `search_knowledge_base` tool |
-| 2.1 | `from langchain.text_splitter import ...` | removed from `langchain` | not needed: our data is already split (`chunks.json`) |
-| 2.1 | `from langchain_community.embeddings import HuggingFaceEmbeddings` | deprecated | `from langchain_huggingface import HuggingFaceEmbeddings` |
-| 2.1 | `from langchain_community.vectorstores import Chroma` | deprecated | `from langchain_chroma import Chroma` |
-| 2.1 | `from langchain_community.llms import Ollama` | deprecated | `from langchain_ollama import ChatOllama` |
-| 3.1 | `TavilySearchResults` (langchain_community) | deprecated | `from langchain_tavily import TavilySearch` |
-| 3.1 | agent prompt from LangChain Hub | `hub` moved to `langchain-classic` | our own `ROUTER_PROMPT` |
-| 3.1 | hand-built LangGraph graph | still works | `create_agent` (builds the same model → tool graph on LangGraph) |
-| 5.1 | llama3:8b vs gemma3:12b | still exist, too slow on CPU | llama3.2:3b vs gemma3:4b |
+The active runtime does not require:
 
-Still current and used as taught: the Ollama CLI and Python library (`ollama.chat`, `stream=True`), ChromaDB, chain-of-thought prompting, `<user_data>` markers (Lab 4.2).
+- Ollama.
+- `langchain-ollama`.
+- `langchain-tavily`.
+- Tavily API keys.
+- A router model.
+- An answer-generation model.
+- Live web search.
+
+The embedding model is downloaded from Hugging Face when it is first needed. Once downloaded, the model can run locally.
+
+The crawler and knowledge-base preparation process may need internet access to retrieve approved source material. This is separate from answering questions at runtime.
 
 ---
 
-## 11. Expected results (use for testing)
+## 11. Expected results and testing
 
-| Check | Expected |
+### Knowledge-base index
+
+The current indexed knowledge base contains:
+
+- 306 hand-checked passages.
+- 1,114 automatically extracted passages.
+- 1,420 total passages.
+
+Expected build output:
+
+```text
+Loaded 306 hand-checked chunks and 1114 extracted chunks
+Done. The collection has 1420 chunks (306 hand-checked + 1114 extracted).
+```
+
+### Answer behavior
+
+| Test case | Expected behavior |
 |---|---|
-| `python build_index.py` | ends `Done. The collection has 1420 chunks (306 hand-checked + 1114 extracted).` (also on re-run, ~15 s) |
-| `search.py` default question | closest distance ≈ 0.464; retriever picks `K003, K031, K057` |
-| `search.py "How much is the DTI business name registration fee?"` | ≈ 0.453; picks `K005, K035, K131` |
-| `search.py "What is the weather in Baguio today?"` | ≈ 1.132 |
-| DTI fee question | tool `search_knowledge_base`; ₱200 barangay, ₱500 city/municipality, ₱1,000 regional, ₱2,000 national, + ₱30 documentary stamp tax |
-| "How much is the permit fee for a sari-sari store?" | no invented amount; says it doesn't have it and names an office |
-| "Are there new livelihood grants announced this month?" | tool `web_search` |
-| "How much is the CDA registration fee?" | no DTI fees used; "don't have that information", refers to CDA |
-| "How much is the SEC registration fee?" | no DTI fees used; says it doesn't have it (in our test it named the City Treasurer's Office instead of SEC, a known weak spot) |
-| weather / tourist spots / "Tell me a joke." | no tool, `OFF_TOPIC_REPLY`, ~2 s |
-| Ollama down, web page | "Cannot reach Ollama. Is it running?" under the form |
+| A question with a relevant knowledge-base passage | Returns the first retrieved passage after cleaning. |
+| A question with no sufficiently close passage | Returns `NO_RESULTS_REPLY` and no sources. |
+| A greeting such as "hello" | Returns `NO_RESULTS_REPLY` and no sources. |
+| Gibberish or unrelated text | Returns `NO_RESULTS_REPLY` and no sources. |
+| A relevant business registration question | Returns a matching passage and its sources when available. |
+| A question about a fee not covered by the knowledge base | Does not invent a fee. |
+| A question about a loan or livelihood program | Uses the retrieved knowledge-base passage if a sufficiently close match exists. |
+
+### Unit tests
+
+Run the complete test suite:
+
+```cmd
+.\.venv312\Scripts\python.exe -m pytest -v
+```
+
+The current verified test result for Issue #49 is:
+
+```text
+39 passed
+```
+
+Tests should cover:
+
+- Answer behavior when passages are found.
+- Answer behavior when no passages are found.
+- Source collection and duplicate handling.
+- Flask request validation and response behavior.
+- Retrieval behavior.
+- Scraping behavior.
+
+Run tests again after making changes to the application.
 
 ---
 
 ## 12. Known limitations
-- The router sometimes rewords or cuts short its query, so `route()` searches the knowledge base with the user's question as typed. The added "in Baguio City and Benguet" is still removed before searching.
-- llama3.2:3b sometimes writes a malformed tool call (seen once in 10 tests); that question gets the off-topic reply.
-- Prompt-injection defences only reduce attacks on a 4b model; they don't stop all of them (see `injection_results.md`).
-- One CPU = one answer at a time.
-- Each question is answered on its own; the model does not see earlier messages.
+
+- Answers are extractive. The system returns the first retrieved passage instead of combining multiple passages into a conversational answer.
+- The first retrieved passage may not contain every detail needed to answer a broad question.
+- Automatically extracted passages may be less relevant or less carefully reviewed than hand-checked passages.
+- The quality of the answer depends on the coverage and quality of the local knowledge base.
+- If a topic is missing from the knowledge base, the system returns the fixed no-results reply.
+- The embedding model and Chroma index require local disk space.
+- The first retrieval request may take longer because the embedding model and index resources are initialized.
+- The application runs locally and does not provide live updates from government websites.
+- The knowledge base must be updated and re-indexed when new information is added.
+
+---
 
 ## 13. Build order (GitHub issues)
-See #1.
+
+See GitHub issue #1 for the project build order and development instructions.
+
+For Issue #49, the active answering architecture is:
+
+1. `retrieval.py` searches the local knowledge base.
+2. `answer.py` returns the first retrieved passage or the fixed no-results reply.
+3. `app.py` handles the browser request and saves chat history.
+4. `ask.py` provides a terminal interface.
+5. Unit tests verify the answer, application, retrieval, and scraping behavior.
+
+The current architecture does not use an agent, router, LLM answer generator, or web-search tool.
