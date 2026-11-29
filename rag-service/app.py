@@ -5,20 +5,15 @@ import sqlite3
 import time
 from pathlib import Path
 
-import httpx
-import ollama
 from flask import Flask, Response, jsonify, render_template, request, session
 from markupsafe import Markup, escape
 
-from agent import route
-from generator import NO_RESULTS_REPLY, OFF_TOPIC_REPLY, stream_answer
+from answer import answer
 
 BASE = Path(__file__).parent
 DB_PATH = BASE / "chat.db"
 SECRET_KEY = "sbl-chatbot-local"
 MAX_QUESTION_LENGTH = 500
-# Sources are not shown under an answer that declines; they were not used.
-DECLINE_PHRASES = ("I don't have that information", "No current announcements were found")
 
 app = Flask(__name__)
 app.secret_key = SECRET_KEY
@@ -105,32 +100,12 @@ def ask():
 
     save_message(session_id, "user", question)
     start = time.time()
-    try:
-        tool, context, sources = route(question)
-        if tool is None:
-            pieces, sources = iter([OFF_TOPIC_REPLY]), []
-        elif not context:
-            pieces = iter([NO_RESULTS_REPLY])
-        else:
-            pieces = stream_answer(question, context)
-        first = next(pieces, "")
-    except ollama.ResponseError as e:
-        return jsonify({"status": "failed", "message": f"The model returned an error: {e.error}"})
-    except (ConnectionError, httpx.ConnectError):
-        return jsonify({"status": "failed", "message": "Cannot reach Ollama. Is it running?"})
-
-    def generate():
-        answer = first
-        yield first
-        for piece in pieces:
-            answer += piece
-            yield piece
-        seconds = round(time.time() - start, 2)
-        declined = any(phrase in answer.replace("\u2019", "'") for phrase in DECLINE_PHRASES)
-        saved_sources = json.dumps(sources) if sources and not declined else None
-        save_message(session_id, "bot", answer.strip(), saved_sources, seconds)
-
-    return Response(generate(), mimetype="text/plain")
+    text, sources, kind = answer(question)
+    seconds = round(time.time() - start, 2)
+    # Sources are shown only under a real answer, never under a fixed reply.
+    saved_sources = json.dumps(sources) if kind == "answer" and sources else None
+    save_message(session_id, "bot", text, saved_sources, seconds)
+    return Response(text, mimetype="text/plain")
 
 
 create_table()
