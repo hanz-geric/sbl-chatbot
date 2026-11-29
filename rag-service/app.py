@@ -1,4 +1,3 @@
-
 import json
 import re
 import secrets
@@ -10,7 +9,6 @@ from flask import Flask, Response, jsonify, render_template, request, session
 from markupsafe import Markup, escape
 
 from answer import answer
-from generator import NO_RESULTS_REPLY
 
 BASE = Path(__file__).parent
 DB_PATH = BASE / "chat.db"
@@ -68,23 +66,16 @@ def save_message(session_id, role, content, sources=None, response_time=None):
 
 def get_messages(session_id):
     with get_db() as db:
-        rows = db.execute(
-            "SELECT * FROM messages WHERE session_id = ? ORDER BY id ASC",
-            (session_id,),
-        ).fetchall()
-
+        rows = db.execute("SELECT * FROM messages WHERE session_id = ? ORDER BY id ASC", (session_id,)).fetchall()
     messages = [dict(row) for row in rows]
-
     for message in messages:
         message["sources"] = json.loads(message["sources"]) if message["sources"] else []
-
     return messages
 
 
 def get_session_id():
     if "sid" not in session:
         session["sid"] = secrets.token_hex(16)
-
     return session["sid"]
 
 
@@ -102,37 +93,22 @@ def messages():
 def ask():
     session_id = get_session_id()
     question = request.form.get("question", "").strip()
-
     if not question:
         return jsonify({"status": "failed", "message": "Please type a question."})
-
     if len(question) > MAX_QUESTION_LENGTH:
-        return jsonify({
-            "status": "failed",
-            "message": f"Please keep your question under {MAX_QUESTION_LENGTH} characters.",
-        })
+        return jsonify({"status": "failed", "message": f"Please keep your question under {MAX_QUESTION_LENGTH} characters."})
 
     save_message(session_id, "user", question)
-
     start = time.time()
     text, sources, kind = answer(question)
     seconds = round(time.time() - start, 2)
-
+    # Sources are shown only under a real answer, never under a fixed reply.
     saved_sources = json.dumps(sources) if kind == "answer" and sources else None
-
-    save_message(
-        session_id,
-        "bot",
-        text.strip(),
-        saved_sources,
-        seconds,
-    )
-
+    save_message(session_id, "bot", text, saved_sources, seconds)
     return Response(text, mimetype="text/plain")
 
 
 create_table()
-
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000)

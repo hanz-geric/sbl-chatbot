@@ -5,6 +5,7 @@ import pytest
 
 import app
 from app import format_answer
+from generator import NO_RESULTS_REPLY
 
 
 @pytest.fixture
@@ -63,7 +64,7 @@ def test_ask_saves_no_match_without_sources(client, monkeypatch):
     monkeypatch.setattr(
         app,
         "answer",
-        lambda question: (app.NO_RESULTS_REPLY, [], "no_match"),
+        lambda question: (NO_RESULTS_REPLY, [], "no_match"),
     )
 
     response = client.post(
@@ -72,10 +73,10 @@ def test_ask_saves_no_match_without_sources(client, monkeypatch):
     )
 
     assert response.mimetype == "text/plain"
-    assert response.get_data(as_text=True) == app.NO_RESULTS_REPLY
+    assert response.get_data(as_text=True) == NO_RESULTS_REPLY
 
     [bot] = bot_messages()
-    assert bot["content"] == app.NO_RESULTS_REPLY
+    assert bot["content"] == NO_RESULTS_REPLY
     assert bot["sources"] is None
     assert bot["response_time"] is not None
 
