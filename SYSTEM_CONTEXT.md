@@ -156,9 +156,13 @@ sbl-chatbot/
 ├─ docs/
 │  ├─ design.pdf
 │  ├─ test_questions.csv
+│  ├─ testset.json
+│  ├─ evaluation_retrieval.md
+│  ├─ evaluation_retrieval_results.md
 │  ├─ score_sheet.xlsx
 │  └─ handoffs/
 │     ├─ 49.md
+│     ├─ 52.md
 │     └─ 58.md
 └─ rag-service/
    ├─ .gitignore
@@ -178,8 +182,10 @@ sbl-chatbot/
    ├─ ask.py
    ├─ app.py
    ├─ evaluate.py
+   ├─ evaluate_retrieval.py
    ├─ test_answer.py
    ├─ test_app.py
+   ├─ test_evaluate_retrieval.py
    ├─ test_facts.py
    ├─ test_retrieval.py
    ├─ test_generator.py
@@ -374,9 +380,11 @@ When the facts are valid, the build prints the count per attribute, for example 
 | `scrape.py` | Extracts and cleans content from source pages. |
 | `crawl.py` | Crawls approved sources and writes extracted passages to `scraped_chunks.json`. |
 | `evaluate.py` | Runs the project evaluation questions. |
+| `evaluate_retrieval.py` | Compares retrieval setups (BM25 only, vector only, hybrid, hybrid without the hand-checked preference) on `docs/testset.json` and writes `docs/evaluation_retrieval_results.md`. |
 | `facts.py` | Loads `data/facts.json` and checks every fact (`check_facts`, `count_by_attribute`); called by `build_index.py`. |
 | `test_answer.py` | Tests the answer function. |
 | `test_app.py` | Tests Flask application behavior. |
+| `test_evaluate_retrieval.py` | Tests the hit@1/hit@3 calculation. |
 | `test_facts.py` | Tests the fact checks on small fake data. |
 | `test_generator.py` | Tests `clean_context()`. |
 | `test_retrieval.py` | Tests retrieval behavior. |
@@ -577,6 +585,25 @@ Tests should cover:
 
 Run tests again after making changes to the application.
 
+### Retrieval evaluation
+
+`evaluate_retrieval.py` (#52) runs the 60 questions in `docs/testset.json` through four retrieval setups and reports hit@1, hit@3 and how many decline questions get nothing back. It needs the built index:
+
+```cmd
+.venv\Scripts\python.exe evaluate_retrieval.py
+```
+
+Results from November 29, 2026, before #50 (details in `docs/evaluation_retrieval.md`):
+
+| Setup | hit@1 (after check) | hit@3 |
+|---|---|---|
+| BM25 only | 58% | 72% |
+| vector only | 76% | 82% |
+| hybrid (current `search`) | 72% | 82% |
+| hybrid, no hand-checked preference | 66% | 80% |
+
+None of the 10 decline questions is declined. Re-run it after any change to retrieval or the knowledge base.
+
 ---
 
 ## 12. Known limitations
@@ -606,5 +633,6 @@ For Issue #49, the active answering architecture is:
 3. `app.py` handles the browser request and saves chat history.
 4. `ask.py` provides a terminal interface.
 5. Unit tests verify the answer, application, retrieval, and scraping behavior.
+6. `evaluate_retrieval.py` (#52) measures which retrieval setup puts the right passage first. Run it after each round that changes retrieval or the knowledge base.
 
 The current architecture does not use an agent, router, LLM answer generator, or web-search tool.
