@@ -1,0 +1,32 @@
+[
+  {
+    "id": "F001",
+    "entity": "DTI business name registration",
+    "aliases": ["DTI business name", "business name registration", "BNRS"],
+    "attribute": "fee",
+    "value": "PHP 500 (city/municipality scope) plus PHP 30 documentary stamp tax; PHP 200 barangay, PHP 1,000 regional, PHP 2,000 national, each plus PHP 30",
+    "scope": "nationwide",
+    "source_id": "K005",
+    "checked": "2026-11-29"
+  },
+  {
+    "id": "F002",
+    "entity": "DTI business name registration",
+    "aliases": ["DTI business name", "business name registration", "BNRS"],
+    "attribute": "validity",
+    "value": "Valid for 5 years from the date of registration",
+    "scope": "nationwide",
+    "source_id": "K008",
+    "checked": "2026-11-23"
+  },
+  {
+    "id": "F003",
+    "entity": "Mayor's Permit",
+    "aliases": ["business permit", "Mayor's Permit", "permit to operate"],
+    "attribute": "office",
+    "value": "Permits and Licensing Division, 1st Floor, Left Wing, Baguio City Hall, or online through the eBPLS portal at https://ebpls.baguio.gov.ph",
+    "scope": "Baguio City",
+    "source_id": "K045",
+    "checked": "2026-11-29"
+  }
+]
