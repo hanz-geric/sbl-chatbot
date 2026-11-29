@@ -158,16 +158,19 @@ sbl-chatbot/
 │  ├─ test_questions.csv
 │  ├─ score_sheet.xlsx
 │  └─ handoffs/
-│     └─ 49.md
+│     ├─ 49.md
+│     └─ 58.md
 └─ rag-service/
    ├─ .gitignore
    ├─ requirements.txt
    ├─ data/
    │  ├─ chunks.json
-   │  └─ scraped_chunks.json
+   │  ├─ scraped_chunks.json
+   │  └─ facts.json
    ├─ scrape.py
    ├─ crawl.py
    ├─ build_index.py
+   ├─ facts.py
    ├─ retrieval.py
    ├─ answer.py
    ├─ generator.py
@@ -177,6 +180,7 @@ sbl-chatbot/
    ├─ evaluate.py
    ├─ test_answer.py
    ├─ test_app.py
+   ├─ test_facts.py
    ├─ test_retrieval.py
    ├─ test_generator.py
    ├─ test_scrape.py
@@ -322,6 +326,38 @@ found = re.findall(r"\(Status: ([^)]*)\)", text)
 return found[-1] if found else ""
 ```
 
+### Facts: `rag-service/data/facts.json`
+
+Exact values (fees, requirements, offices) are stored as **facts**, not as answers to particular questions (#58). Each fact is a record that points back to the passage it came from:
+
+```json
+{
+    "id": "F001",
+    "entity": "DTI business name registration",
+    "aliases": ["DTI business name", "business name registration", "BNRS"],
+    "attribute": "fee",
+    "value": "PHP 500 (city/municipality scope) plus PHP 30 documentary stamp tax; ...",
+    "scope": "nationwide",
+    "source_id": "K005",
+    "checked": "2026-11-29"
+}
+```
+
+- `attribute` is one of `fee`, `requirements`, `office`, `eligibility`, `validity`, `processing_time`, `penalty`, `how_to_apply`.
+- `value` is a string, or a list of strings for `requirements`.
+- `scope` is one of `nationwide`, `Baguio City`, `La Trinidad`, `Benguet`, `CAR`.
+- `aliases` are other names for the thing itself, never ways of asking a question.
+- `checked` is the date (YYYY-MM-DD) someone checked the value against the source.
+
+`build_index.py` calls `facts.check_facts()` before it touches the index. The build stops, naming each bad fact, when:
+
+- a `source_id` is not in the knowledge base, or is on the leave-out list (#50; empty until #50 is merged)
+- an `attribute` or `scope` is not in the lists above
+- `checked` is not a date
+- an `id` is repeated, or two facts share the same `entity` + `attribute` + `scope`
+
+When the facts are valid, the build prints the count per attribute, for example `Loaded 3 facts: fee 1, office 1, validity 1`. The file starts with 3 example facts; #59 fills it in and #60 uses it in answers.
+
 ---
 
 ## 7. Python files
@@ -338,8 +374,10 @@ return found[-1] if found else ""
 | `scrape.py` | Extracts and cleans content from source pages. |
 | `crawl.py` | Crawls approved sources and writes extracted passages to `scraped_chunks.json`. |
 | `evaluate.py` | Runs the project evaluation questions. |
+| `facts.py` | Loads `data/facts.json` and checks every fact (`check_facts`, `count_by_attribute`); called by `build_index.py`. |
 | `test_answer.py` | Tests the answer function. |
 | `test_app.py` | Tests Flask application behavior. |
+| `test_facts.py` | Tests the fact checks on small fake data. |
 | `test_generator.py` | Tests `clean_context()`. |
 | `test_retrieval.py` | Tests retrieval behavior. |
 | `test_scrape.py` | Tests scraping functions. |

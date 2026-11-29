@@ -7,6 +7,8 @@ from langchain_core.documents import Document
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
 
+import facts
+
 BASE = Path(__file__).parent
 EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 DB_PATH = BASE / "chroma_db"
@@ -27,6 +29,14 @@ if SCRAPED_PATH.exists():
         scraped = json.load(f)
 chunks = hand_checked + scraped
 print(f"Loaded {len(hand_checked)} hand-checked chunks and {len(scraped)} extracted chunks")
+
+fact_records = facts.load_facts()
+problems = facts.check_facts(fact_records, {c["id"] for c in chunks})
+if problems:
+    for problem in problems:
+        print(f"Bad fact: {problem}")
+    raise SystemExit(f"{len(problems)} problems in data/facts.json. Fix them and run the build again.")
+print(f"Loaded {len(fact_records)} facts: " + ", ".join(f"{attribute} {count}" for attribute, count in sorted(facts.count_by_attribute(fact_records).items())))
 
 documents = [
     Document(
