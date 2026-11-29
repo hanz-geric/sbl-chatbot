@@ -79,13 +79,22 @@ def keyword_search(query):
     return [all_docs[i] for i in best if scores[i] > 0]
 
 
-def search(query):
-    query = re.sub(REGION_PHRASE, "", query, flags=re.I).strip()
-    results = vector_store.similarity_search_with_score(query, k=CANDIDATES)
+def clean_query(query):
+    return re.sub(REGION_PHRASE, "", query, flags=re.I).strip()
+
+
+def vector_candidates(query):
+    results = vector_store.similarity_search_with_score(clean_query(query), k=CANDIDATES)
     if not results or min(distance for _, distance in results) > MAX_DISTANCE:
         return []
-    meaning = rank(results)
-    return fuse([meaning, keyword_search(query)])[:TOP_K]
+    return results
+
+
+def search(query):
+    results = vector_candidates(query)
+    if not results:
+        return []
+    return fuse([rank(results), keyword_search(clean_query(query))])[:TOP_K]
 
 
 stored = vector_store.get(include=["documents", "metadatas"])
