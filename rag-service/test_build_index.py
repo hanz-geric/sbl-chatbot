@@ -402,3 +402,61 @@ def test_validation_tags_are_removed_from_the_stored_passage():
 
     assert "FOR VALIDATION" not in document.page_content
     assert "(Status:" not in document.page_content
+
+
+def test_different_topics_with_amounts_are_not_conflicts():
+    # Two DBP loan programs with different ceilings are not a disagreement (found in #51).
+    chunks = [
+        {"id": "A", "agency": "DBP", "title": "Aquaculture loan", "text": "Up to PHP 15,000,000."},
+        {"id": "B", "agency": "DBP", "title": "Swine loan", "text": "Up to PHP 25,000,000."},
+    ]
+
+    assert build_index.find_conflicts(chunks) == []
+
+
+def test_an_agency_advisory_is_left_out_but_a_loan_faq_is_kept():
+    advisory = {
+        "id": "S800",
+        "agency": "SB Corp",
+        "section": "SB Corp",
+        "title": "ADVISORY: Customer Relations Management Unit",
+        "text": (
+            "The Customer Relations Management Unit will be temporarily unavailable on "
+            "August 25 while the office moves to its new address in Makati City. "
+            "Borrowers may email the branch instead during that day."
+        ),
+    }
+    faq = {
+        "id": "S801",
+        "agency": "SB Corp",
+        "section": "SB Corp",
+        "title": "Loan FAQ",
+        "text": (
+            "Apply online at app.sbcorp.ph. The programme lends from PHP 100,000 to "
+            "PHP 10,000,000 to micro and small enterprises, and interest depends on the "
+            "term chosen at application."
+        ),
+    }
+
+    kept = [document.metadata["id"] for document in build_index.prepare_chunks([], [advisory, faq])["documents"]]
+
+    assert kept == ["S801"]
+
+
+def test_an_announcement_of_requirements_is_kept():
+    announcement = {
+        "id": "S802",
+        "agency": "TESDA",
+        "section": "TESDA",
+        "title": "TESDA Language Skills Institutes > ANNOUNCEMENT",
+        "text": (
+            "Basic Spanish Language for Different Vocations, 100 hours. DOCUMENTARY "
+            "REQUIREMENTS: original and photocopy of any of the following: college or high "
+            "school diploma, transcript of records, training certificate from a TESDA "
+            "registered program, or a National Certificate."
+        ),
+    }
+
+    kept = [document.metadata["id"] for document in build_index.prepare_chunks([], [announcement])["documents"]]
+
+    assert kept == ["S802"]

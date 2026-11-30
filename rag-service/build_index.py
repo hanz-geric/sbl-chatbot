@@ -46,6 +46,21 @@ STORY_TEXT_RULES = [
 ]
 
 
+# An agency notice that a service is briefly unavailable answers no question and goes stale
+# (#51). The title alone is not enough: TESDA posts course requirements under "ANNOUNCEMENT".
+NOTICE_TITLE_RULES = [
+    re.compile(r"^\s*(?:ADVISORY|ANNOUNCEMENT|NOTICE)\b[:\s]", re.IGNORECASE),
+]
+
+NOTICE_TEXT_RULES = [
+    re.compile(r"\btemporarily\s+unavailable\b", re.IGNORECASE),
+    re.compile(r"\bwill\s+be\s+unavailable\b", re.IGNORECASE),
+    re.compile(r"\bno\s+transactions\s+will\b", re.IGNORECASE),
+    re.compile(r"\b(?:office|branch|unit)\s+(?:will\s+be\s+)?closed\b", re.IGNORECASE),
+    re.compile(r"\bsuspension\s+of\s+(?:services|operations)\b", re.IGNORECASE),
+]
+
+
 CAR_RULES = [
     re.compile(r"\bCAR\b"),
     re.compile(r"\bCordillera\b", re.IGNORECASE),
@@ -126,6 +141,17 @@ def is_success_story(chunk):
     )
 
     return text_matches >= 2
+
+
+def is_service_notice(chunk):
+    """An ADVISORY-style heading about a service being briefly unavailable."""
+    title = clean_title(chunk.get("title", ""))
+    text = clean_context(chunk.get("text", ""))
+
+    if not any(rule.search(title) for rule in NOTICE_TITLE_RULES):
+        return False
+
+    return any(rule.search(text) for rule in NOTICE_TEXT_RULES)
 
 
 def is_other_region(text):
@@ -318,7 +344,7 @@ def prepare_chunks(hand_checked, scraped):
         if not cleaned_text.strip():
             continue
 
-        if is_scraped and is_success_story(chunk):
+        if is_scraped and (is_success_story(chunk) or is_service_notice(chunk)):
             agency = (
                 chunk.get("agency")
                 or chunk.get("section")
