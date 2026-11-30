@@ -137,16 +137,19 @@ def attributes_asked(question):
     return [attribute for _, attribute in sorted(found)]
 
 
-def pick_fact(question, candidates):
-    named = [scope for scope, word in PLACE_WORDS.items() if f" {word} " in f" {question} "]
-    # The most specific place named decides which scopes may answer; naming none means Baguio.
-    place = next((scope for scope in PLACE_SPECIFICITY if scope in named), None)
-    wanted = SCOPES_FOR_PLACE[place] if place else FALLBACK_SCOPES
-    for scope in wanted:
+def pick_for_place(place, candidates):
+    """The fact whose scope covers this place, most specific first (#62 reuses this)."""
+    for scope in SCOPES_FOR_PLACE.get(place, FALLBACK_SCOPES):
         for record in candidates:
             if record["scope"] == scope:
                 return record
     return None
+
+
+def pick_fact(question, candidates):
+    named = [scope for scope, word in PLACE_WORDS.items() if f" {word} " in f" {question} "]
+    place = next((scope for scope in PLACE_SPECIFICITY if scope in named), None)
+    return pick_for_place(place, candidates)
 
 
 def fill_frame(record):
