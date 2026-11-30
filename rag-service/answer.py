@@ -1,14 +1,28 @@
 import re
 
+import numpy
+
 import facts
 from clean import clean_context
 from generator import OFF_TOPIC_REPLY
-from retrieval import all_docs, search, search_with_distance
+from retrieval import all_docs, embeddings, search, search_with_distance
 
 # Answerable test-set questions fit at or below 1.29; the sixth held-out question
 # (T36) is 1.287. Checked against docs/testset.json on 2026-11-30.
 ANSWER_DISTANCE = 1.29
 OFF_TOPIC_DISTANCE = 1.0
+
+# Sentence selection (#54): the answer combines the best units of the top passages.
+MAX_PASSAGES = 3
+MAX_UNITS = 5
+# A unit this similar to one already kept says the same thing (an extracted FAQ often repeats
+# a hand-checked sentence). Chosen by hand, not yet tuned on the real index.
+DUPLICATE_SIMILARITY = 0.9
+# Below this a unit is not about the question, so it is left out even if fewer than
+# three units are kept. The top passage always keeps its best unit.
+MIN_UNIT_SIMILARITY = 0.25
+LIST_ITEM = re.compile(r"^\s*(?:[*\-\u2022]|\d+[.)])\s+")
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"(])")
 
 OFF_TOPIC_KEYWORDS = [
     r"\bweather\b",
@@ -170,6 +184,71 @@ def no_match_for(doc):
     return f"The information is not in the knowledge base. Please ask {office}."
 
 
+def split_units(text):
+    """One sentence, or one list: its lead-in line plus the bullet or numbered items."""
+    units = []
+    lines = text.split("\n")
+    index = 0
+    while index < len(lines):
+        line = lines[index].strip()
+        index += 1
+        if not line:
+            continue
+        items = []
+        while index < len(lines) and LIST_ITEM.match(lines[index]):
+            items.append(lines[index].rstrip())
+            index += 1
+        if items:
+            units.append("\n".join([line] + items))
+        elif LIST_ITEM.match(line):
+            units.append(line)
+        else:
+            units.extend(SENTENCE_END.split(line))
+    return units
+
+
+def similarity(a, b):
+    return float(numpy.dot(a, b) / ((numpy.linalg.norm(a) * numpy.linalg.norm(b)) or 1.0))
+
+
+def combine_best_units(question, passages):
+    """Best units of the top passages, in passage order. Returns the text and the passages used."""
+    units = []
+    heading = ""
+    for rank, doc in enumerate(passages):
+        # The first line is the passage title. The top passage's title heads the answer;
+        # it is not scored, so it cannot take the place of a sentence.
+        title, _, body = clean_context(doc.page_content).partition("\n")
+        if not body:
+            title, body = "", title
+        if rank == 0:
+            heading = title
+        for position, text in enumerate(split_units(body)):
+            units.append({"rank": rank, "position": position, "text": text})
+    vectors = embeddings.embed_documents([unit["text"] for unit in units])
+    asked = embeddings.embed_query(question)
+    for unit, vector in zip(units, vectors):
+        unit["vector"] = vector
+        unit["score"] = similarity(asked, vector)
+
+    kept = []
+    top_unit = max((unit for unit in units if unit["rank"] == 0), key=lambda unit: unit["score"])
+    for unit in sorted(units, key=lambda unit: -unit["score"]):
+        if len(kept) == MAX_UNITS:
+            break
+        if unit is not top_unit and unit["score"] < MIN_UNIT_SIMILARITY:
+            continue
+        if any(similarity(unit["vector"], other["vector"]) >= DUPLICATE_SIMILARITY for other in kept):
+            continue
+        kept.append(unit)
+    if top_unit not in kept:
+        kept[-1:] = [top_unit] if len(kept) == MAX_UNITS else kept + [top_unit]
+
+    kept.sort(key=lambda unit: (unit["rank"], unit["position"]))
+    used = [passages[rank] for rank in sorted({unit["rank"] for unit in kept})]
+    return "\n".join(([heading] if heading else []) + [unit["text"] for unit in kept]), used
+
+
 def answer(question):
     """Answer a question from the knowledge base.
 
@@ -194,4 +273,5 @@ def answer(question):
         return no_match_for(results[0]), [], "no_match"
     if best is not None and best > ANSWER_DISTANCE:
         return no_match_for(results[0]), [], "no_match"
-    return clean_context(results[0].page_content), unique_sources(results), "answer"
+    text, used = combine_best_units(question, results[:MAX_PASSAGES])
+    return text, unique_sources(used), "answer"

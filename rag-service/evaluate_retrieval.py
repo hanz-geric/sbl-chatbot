@@ -2,6 +2,7 @@ import json
 from datetime import date
 from pathlib import Path
 
+import answer as answer_module
 import retrieval
 
 BASE = Path(__file__).parent
@@ -43,6 +44,12 @@ def hybrid_no_bonus(question):
     return retrieval.fuse([meaning, retrieval.keyword_search(retrieval.clean_query(question))])[:retrieval.TOP_K]
 
 
+def hybrid_sentences(question):
+    """The passages that give the answer's sentences (#54), top passage first."""
+    found = retrieval.search(question)[:answer_module.MAX_PASSAGES]
+    return answer_module.combine_best_units(question, found)[1] if found else []
+
+
 def label(doc):
     return f"{doc.metadata['section']} ({doc.metadata['id']})"
 
@@ -52,7 +59,7 @@ def top_three(found):
 
 
 if __name__ == "__main__":
-    setups = [("BM25 only", bm25_only), ("vector only", vector_only), ("hybrid", hybrid), ("hybrid, no hand-checked preference", hybrid_no_bonus)]
+    setups = [("BM25 only", bm25_only), ("vector only", vector_only), ("hybrid", hybrid), ("hybrid, no hand-checked preference", hybrid_no_bonus), ("hybrid + sentence selection", hybrid_sentences)]
 
     with open(TESTSET_PATH, encoding="utf-8") as f:
         questions = json.load(f)
