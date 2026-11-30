@@ -40,6 +40,34 @@
             font-size: 13px;
             opacity: 0.85;
         }
+        .header-row{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .chat-actions{
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .chat-actions button{
+            border: 1px solid rgba(255, 255, 255, 0.75);
+            border-radius: 8px;
+            background: transparent;
+            color: white;
+            font: inherit;
+            font-size: 13px;
+            padding: 6px 10px;
+            cursor: pointer;
+        }
+        .chat-actions button:hover{
+            background: rgba(255, 255, 255, 0.12);
+        }
+        .chat-actions button:disabled{
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
         #chatbox{
             flex: 1;
             display: flex;
@@ -185,14 +213,34 @@
                 padding-left: 12px;
                 padding-right: 12px;
             }
+            .header-row{
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .chat-actions{
+                width: 100%;
+            }
+            .chat-actions button{
+                flex: 1;
+                padding: 7px 6px;
+            }
         }
     </style>
 </head>
 <body>
     <div class="card">
         <header>
-            <h1>Small Business and Livelihood Assistant</h1>
-            <p>Baguio City &amp; Benguet</p>
+            <div class="header-row">
+                <div>
+                    <h1>Small Business and Livelihood Assistant</h1>
+                    <p>Baguio City &amp; Benguet</p>
+                </div>
+                <div class="chat-actions">
+                    <button type="button" id="newChatButton">New chat</button>
+                    <button type="button" id="deleteChatButton">Delete chat</button>
+                </div>
+            </div>
         </header>
         <div id="chatbox">{% include "messages.html" %}</div>
         <form id="askForm">
@@ -206,6 +254,12 @@
     </div>
 
     <script>
+    function setControlsDisabled(disabled){
+        sendButton.disabled = disabled;
+        newChatButton.disabled = disabled;
+        deleteChatButton.disabled = disabled;
+    }
+
     function ask(){
         document.getElementById('askForm').addEventListener('submit', function(e){
             e.preventDefault();
@@ -227,7 +281,7 @@
                 <div class="bot waiting">Searching the knowledge base and writing an answer. This can take up to 30 seconds</div>
             `;
             chatbox.scrollTop = chatbox.scrollHeight;
-            sendButton.disabled = true;
+            setControlsDisabled(true);
 
             fetch('/ask', { method: 'post', body: formData })
                 .then(response => {
@@ -235,7 +289,7 @@
                     if (response.headers.get('Content-Type').startsWith('application/json')) {
                         return response.json().then(data => {
                             document.getElementById('message').innerHTML = escapeHtml(data.message);
-                            sendButton.disabled = false;
+                            setControlsDisabled(false);
                             questionBox.focus();
                             loadMessages();
                         });
@@ -247,7 +301,7 @@
                     function readPiece(){
                         return reader.read().then(result => {
                             if (result.done) {
-                                sendButton.disabled = false;
+                                setControlsDisabled(false);
                                 questionBox.focus();
                                 loadMessages();
                                 return;
@@ -264,7 +318,7 @@
                 .catch(error => {
                     console.error(error);
                     document.getElementById('message').innerHTML = 'Could not reach the server. Is app.py running?';
-                    sendButton.disabled = false;
+                    setControlsDisabled(false);
                     questionBox.focus();
                     loadMessages();
                 });
@@ -290,6 +344,8 @@
     const askForm = document.getElementById('askForm');
     const questionBox = askForm.querySelector('textarea');
     const sendButton = askForm.querySelector('button');
+    const newChatButton = document.getElementById('newChatButton');
+    const deleteChatButton = document.getElementById('deleteChatButton');
 
     function loadMessages(){
         fetch('/messages')
@@ -310,6 +366,41 @@
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
     }
+
+    newChatButton.addEventListener('click', function(){
+        setControlsDisabled(true);
+        fetch('/chats/new', { method: 'post' })
+            .then(response => response.json())
+            .then(() => {
+                setControlsDisabled(false);
+                document.getElementById('message').innerHTML = '';
+                loadMessages();
+                questionBox.focus();
+            })
+            .catch(error => {
+                console.error(error);
+                setControlsDisabled(false);
+            });
+    });
+
+    deleteChatButton.addEventListener('click', function(){
+        if (!confirm("Delete this chat? This can't be undone.")) {
+            return;
+        }
+        setControlsDisabled(true);
+        fetch('/chats/delete', { method: 'post' })
+            .then(response => response.json())
+            .then(() => {
+                setControlsDisabled(false);
+                document.getElementById('message').innerHTML = '';
+                loadMessages();
+                questionBox.focus();
+            })
+            .catch(error => {
+                console.error(error);
+                setControlsDisabled(false);
+            });
+    });
 
     document.getElementById('chatbox').scrollTop = document.getElementById('chatbox').scrollHeight;
     ask();

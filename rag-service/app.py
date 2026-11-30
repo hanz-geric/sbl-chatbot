@@ -54,6 +54,28 @@ def create_table():
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS conversations (
+                id TEXT PRIMARY KEY,
+                owner TEXT NOT NULL,
+                title TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        old_chats = db.execute(
+            "SELECT DISTINCT session_id FROM messages"
+        ).fetchall()
+        for old_chat in old_chats:
+            chat_id = old_chat["session_id"]
+            first = db.execute(
+                "SELECT content FROM messages WHERE session_id = ? AND role = 'user' ORDER BY id ASC LIMIT 1",
+                (chat_id,),
+            ).fetchone()
+            title = first["content"][:40] if first else "Existing conversation"
+            db.execute(
+                "INSERT OR IGNORE INTO conversations(id, owner, title) VALUES(?,?,?)",
+                (chat_id, chat_id, title),
+            )
 
 
 def save_message(session_id, role, content, sources=None, response_time=None):
@@ -79,32 +101,95 @@ def get_session_id():
     return session["sid"]
 
 
+def get_chat_id():
+    owner = get_session_id()
+    if "chat" not in session:
+        session["chat"] = owner
+    chat_id = session["chat"]
+    with get_db() as db:
+        owned = db.execute(
+            "SELECT id FROM conversations WHERE id = ? AND owner = ?",
+            (chat_id, owner),
+        ).fetchone()
+    if chat_id != owner and not owned:
+        with get_db() as db:
+            existing_row = db.execute(
+                "SELECT id FROM conversations WHERE id = ?",
+                (chat_id,),
+            ).fetchone()
+        if existing_row:
+            session["chat"] = secrets.token_hex(16)
+    return session["chat"]
+
+
+def create_conversation(owner, chat_id, title):
+    with get_db() as db:
+        db.execute(
+            "INSERT OR IGNORE INTO conversations(id, owner, title) VALUES(?,?,?)",
+            (chat_id, owner, title[:40]),
+        )
+
+
 @app.get("/")
 def index():
-    return render_template("index.html", messages=get_messages(get_session_id()))
+    chat_id = get_chat_id()
+    return render_template("index.html", messages=get_messages(chat_id))
 
 
 @app.get("/messages")
 def messages():
-    return render_template("messages.html", messages=get_messages(get_session_id()))
+    chat_id = get_chat_id()
+    return render_template("messages.html", messages=get_messages(chat_id))
+
+
+@app.post("/chats/new")
+def new_chat():
+    get_session_id()
+    session["chat"] = secrets.token_hex(16)
+    return jsonify({"status": "ok"})
+
+
+@app.post("/chats/delete")
+def delete_chat():
+    owner = get_session_id()
+    chat_id = get_chat_id()
+    with get_db() as db:
+        owned = db.execute(
+            "SELECT id FROM conversations WHERE id = ? AND owner = ?",
+            (chat_id, owner),
+        ).fetchone()
+        if owned:
+            db.execute("DELETE FROM messages WHERE session_id = ?", (chat_id,))
+            db.execute("DELETE FROM conversations WHERE id = ?", (chat_id,))
+    session["chat"] = secrets.token_hex(16)
+    return jsonify({"status": "ok"})
 
 
 @app.post("/ask")
 def ask():
-    session_id = get_session_id()
+    owner = get_session_id()
+    chat_id = get_chat_id()
     question = request.form.get("question", "").strip()
     if not question:
         return jsonify({"status": "failed", "message": "Please type a question."})
     if len(question) > MAX_QUESTION_LENGTH:
         return jsonify({"status": "failed", "message": f"Please keep your question under {MAX_QUESTION_LENGTH} characters."})
 
-    save_message(session_id, "user", question)
+    with get_db() as db:
+        existing = db.execute(
+            "SELECT id FROM conversations WHERE id = ?",
+            (chat_id,),
+        ).fetchone()
+    if not existing:
+        create_conversation(owner, chat_id, question)
+
+    save_message(chat_id, "user", question)
     start = time.time()
     text, sources, kind = answer(question)
     seconds = round(time.time() - start, 2)
     # Sources are shown only under a real answer, never under a fixed reply.
     saved_sources = json.dumps(sources) if kind == "answer" and sources else None
-    save_message(session_id, "bot", text, saved_sources, seconds)
+    save_message(chat_id, "bot", text, saved_sources, seconds)
     return Response(text, mimetype="text/plain")
 
 
