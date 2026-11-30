@@ -1,8 +1,13 @@
+
 import math
 import re
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
+
+from langchain_core.embeddings import Embeddings
+from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
+
 
 BASE = Path(__file__).parent
 EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
@@ -17,6 +22,21 @@ BM25_B = 0.75
 RRF_K = 60
 
 MAX_DISTANCE = 1.4
+
+
+class MiniLMEmbeddings(Embeddings):
+    def __init__(self):
+        self.model = ONNXMiniLM_L6_V2()
+
+    def embed_documents(self, texts):
+        return [
+            embedding.tolist()
+            for embedding in self.model(texts)
+        ]
+
+    def embed_query(self, text):
+        return self.model.embed_query([text])[0].tolist()
+
 
 REGION_PHRASE = (
     r"\s*\b(?:in|for|within)\s+(?:the\s+)?Baguio"
@@ -38,10 +58,9 @@ def load_resources():
         return
 
     from langchain_core.documents import Document
-    from langchain_huggingface import HuggingFaceEmbeddings
     from langchain_chroma import Chroma
 
-    embeddings = HuggingFaceEmbeddings(model_name=EMBED_MODEL)
+    embeddings = MiniLMEmbeddings()
 
     vector_store = Chroma(
         collection_name=COLLECTION,
@@ -69,7 +88,14 @@ def tokenize(text):
 def keyword_scores(query, doc_tokens):
     query_tokens = set(tokenize(query))
     count = len(doc_tokens)
+
+    if count == 0:
+        return []
+
     average_length = sum(len(tokens) for tokens in doc_tokens) / count
+
+    if average_length == 0:
+        return [0.0] * count
 
     counters = [Counter(tokens) for tokens in doc_tokens]
 
