@@ -24,6 +24,27 @@ OFF_TOPIC_KEYWORDS = [
     r"\bfootball\b",
 ]
 
+VAGUE_FOLLOW_UPS = {
+    "how long",
+    "how long does it take",
+    "so how long",
+    "so how long does it take",
+    "when",
+    "so when",
+    "tell me",
+    "tell me more",
+    "what about it",
+}
+
+
+def is_vague_follow_up(question):
+    text = re.sub(r"[^a-z0-9]+", " ", question.lower()).strip()
+    if text in VAGUE_FOLLOW_UPS:
+        return True
+    if re.search(r"^when will i receive (?:a |the )?(?:notice|result|answer|approval|decision)$", text):
+        return True
+    return bool(re.fullmatch(r"(?:so )?how (?:long|soon)(?: does it take| will i wait)?", text))
+
 
 def is_off_topic(question, best_distance):
     if best_distance is not None and best_distance <= OFF_TOPIC_DISTANCE:
@@ -84,6 +105,9 @@ def answer(question):
     Returns (text, sources, kind), where kind is "answer" or "no_match". The answer is the
     best passage as written: there is no model (see issue #48).
     """
+    if is_vague_follow_up(question):
+        return no_match_for(None), [], "no_match"
+
     with_distance = search_with_distance(question)
     results = [doc for doc, _ in with_distance]
     best = with_distance[0][1] if with_distance else None

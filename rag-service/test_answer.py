@@ -140,3 +140,23 @@ def test_not_covered_passage_names_office(monkeypatch):
     assert kind == "no_match"
     assert "DTI, DOLE or DSWD Cordillera (CAR)" in text
     assert sources == []
+
+
+@pytest.mark.parametrize("question", [
+    "so how long does it take",
+    "when will i receive notice",
+    "so when",
+    "tell me",
+])
+def test_vague_follow_up_does_not_retrieve_an_unrelated_passage(question, monkeypatch):
+    monkeypatch.setattr(
+        answer_module,
+        "search_with_distance",
+        lambda current: [("wrong passage", 0.30)],
+    )
+
+    text, sources, kind = answer(question)
+
+    assert kind == "no_match"
+    assert "DTI, DOLE or DSWD Cordillera (CAR)" in text
+    assert sources == []

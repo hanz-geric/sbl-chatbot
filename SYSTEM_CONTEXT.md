@@ -444,6 +444,7 @@ When a passage is found, the first retrieved passage is cleaned using `clean_con
 When no sufficiently relevant passage is found, the function returns a no-match reply that names the relevant office or the default DTI/DOLE/DSWD Cordillera offices, an empty sources list, and `no_match`.
 
 `ANSWER_DISTANCE = 1.29` is the answer cutoff. It was checked against `docs/testset.json` on 2026-11-30: 49 of 50 hybrid answer questions were inside the value; T36 was outside at 1.3729 (its vector result was 1.2871). Short keyword checks for clearly unrelated topics run only when the best distance is above `OFF_TOPIC_DISTANCE = 1.0`, so weather-proof packaging questions are not classified as off-topic.
+Very short context-dependent follow-ups such as "how long," "when," "tell me," "so when," and "when will I receive notice" return `no_match` instead of borrowing an unrelated passage. They require conversation-context handling that is outside the current issue.
 
 ### Source format
 
