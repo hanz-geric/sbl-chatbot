@@ -1,14 +1,32 @@
 import re
 
+import numpy
+
 import facts
 from clean import clean_context
 from generator import OFF_TOPIC_REPLY
-from retrieval import all_docs, search, search_with_distance
+from retrieval import all_docs, embeddings, search, search_with_distance
 
 # Answerable test-set questions fit at or below 1.29; the sixth held-out question
 # (T36) is 1.287. Checked against docs/testset.json on 2026-11-30.
 ANSWER_DISTANCE = 1.29
 OFF_TOPIC_DISTANCE = 1.0
+
+# Sentence selection (#54): the answer combines the best units of the top passages.
+MAX_PASSAGES = 3
+MAX_UNITS = 5
+# A unit this similar to one already kept says the same thing (an extracted FAQ often repeats
+# a hand-checked sentence). Chosen by hand, not yet tuned on the real index.
+DUPLICATE_SIMILARITY = 0.9
+# Below this a unit is not about the question, so it is left out even if fewer than
+# three units are kept. The top passage always keeps its best unit.
+MIN_UNIT_SIMILARITY = 0.25
+LIST_ITEM = re.compile(r"^\s*(?:[*\-\u2022]|\d+[.)])\s+")
+# A table only answers anything whole: the header alone has no amounts in it.
+TABLE_ROW = re.compile(r"^\s*\|")
+# "**Do I still pay the fee?**" means nothing without the line that answers it.
+QUESTION_LINE = re.compile(r"^\s*\*\*.+\?\*\*\s*$")
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"(])")
 
 OFF_TOPIC_KEYWORDS = [
     r"\bweather\b",
@@ -176,6 +194,106 @@ def no_match_for(doc):
     return f"The information is not in the knowledge base. Please ask {office}."
 
 
+def split_units(text):
+    """One sentence, or one block that only means something whole.
+
+    A list, a table and a question heading with the lines answering it each stay in one
+    piece: scoring them line by line kept a table header without its amounts, and a
+    question without its answer (#54 review).
+    """
+    units = []
+    lines = text.split("\n")
+    index = 0
+    while index < len(lines):
+        line = lines[index].strip()
+        index += 1
+        if not line:
+            continue
+        if QUESTION_LINE.match(line):
+            answer_lines = []
+            while index < len(lines) and lines[index].strip() and not QUESTION_LINE.match(lines[index]):
+                answer_lines.append(lines[index].rstrip())
+                index += 1
+            units.append("\n".join([line] + answer_lines))
+            continue
+        block = []
+        while index < len(lines) and (LIST_ITEM.match(lines[index]) or TABLE_ROW.match(lines[index])):
+            block.append(lines[index].rstrip())
+            index += 1
+        if block:
+            units.append("\n".join([line] + block))
+        elif LIST_ITEM.match(line) or TABLE_ROW.match(line):
+            units.append(line)
+        else:
+            units.extend(SENTENCE_END.split(line))
+    return units
+
+
+def topic_group(doc):
+    """The passage's topic: "01" for a hand-checked section like 01.2, the agency for an
+    extracted one. Numbers must never move between agencies or programs."""
+    section = str(doc.metadata.get("section", ""))
+    return section.split(".")[0].strip()
+
+
+def same_topic(first, second):
+    return topic_group(first) == topic_group(second)
+
+
+def similarity(a, b):
+    return float(numpy.dot(a, b) / ((numpy.linalg.norm(a) * numpy.linalg.norm(b)) or 1.0))
+
+
+def combine_best_units(question, passages):
+    """Best units of the top passages, in passage order. Returns the text and the passages used."""
+    units = []
+    heading = ""
+    for rank, doc in enumerate(passages):
+        # The first line is the passage title. The top passage's title heads the answer;
+        # it is not scored, so it cannot take the place of a sentence.
+        title, _, body = clean_context(doc.page_content).partition("\n")
+        if not body:
+            title, body = "", title
+        if rank == 0:
+            heading = title
+        for position, text in enumerate(split_units(body)):
+            units.append({"rank": rank, "position": position, "text": text})
+    if not any(unit["rank"] == 0 for unit in units):
+        # Cleaning left the top passage with nothing to score, so answer with it as it is.
+        return clean_context(passages[0].page_content), [passages[0]]
+    vectors = embeddings.embed_documents([unit["text"] for unit in units])
+    asked = embeddings.embed_query(question)
+    for unit, vector in zip(units, vectors):
+        unit["vector"] = vector
+        unit["score"] = similarity(asked, vector)
+
+    kept = []
+    top_unit = max((unit for unit in units if unit["rank"] == 0), key=lambda unit: unit["score"])
+    for unit in sorted(units, key=lambda unit: -unit["score"]):
+        if len(kept) == MAX_UNITS:
+            break
+        if unit is not top_unit and unit["score"] < MIN_UNIT_SIMILARITY:
+            continue
+        # A unit from a passage below the top one may only join when that passage is about
+        # the same topic. Scores cannot tell these apart: for a Tagalog question about the
+        # BIR fee, quotes from a DA press release scored 0.555 against 0.546 for the
+        # sentence that answered it, so the answer lost its answer (#54 review).
+        if unit["rank"] > 0 and not same_topic(passages[0], passages[unit["rank"]]):
+            continue
+        if any(similarity(unit["vector"], other["vector"]) >= DUPLICATE_SIMILARITY for other in kept):
+            continue
+        kept.append(unit)
+    if top_unit not in kept:
+        if len(kept) == MAX_UNITS:
+            kept[-1] = top_unit
+        else:
+            kept.append(top_unit)
+
+    kept.sort(key=lambda unit: (unit["rank"], unit["position"]))
+    used = [passages[rank] for rank in sorted({unit["rank"] for unit in kept})]
+    return "\n".join(([heading] if heading else []) + [unit["text"] for unit in kept]), used
+
+
 def answer(question):
     """Answer a question from the knowledge base.
 
@@ -204,4 +322,5 @@ def answer(question):
         return no_match_for(results[0]), [], "no_match"
     if best is not None and best > ANSWER_DISTANCE:
         return no_match_for(results[0]), [], "no_match"
-    return clean_context(results[0].page_content), unique_sources(results), "answer"
+    text, used = combine_best_units(question, results[:MAX_PASSAGES])
+    return text, unique_sources(used), "answer"

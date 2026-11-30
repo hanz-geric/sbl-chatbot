@@ -1,4 +1,6 @@
+import re
 import sys
+import zlib
 from types import ModuleType, SimpleNamespace
 
 import pytest
@@ -9,14 +11,31 @@ stub = ModuleType("retrieval")
 stub.search = lambda query: []
 stub.search_with_distance = lambda query: []
 stub.all_docs = []
+
+
+class FakeEmbeddings:
+    """Word-overlap vectors, so the sentence scoring runs here without loading MiniLM."""
+
+    def embed_documents(self, texts):
+        return [self.embed_query(text) for text in texts]
+
+    def embed_query(self, text):
+        vector = [0.0] * 512
+        for word in re.findall(r"[a-z0-9]+", text.lower()):
+            vector[zlib.crc32(word.encode()) % 512] += 1.0
+        return vector
+
+
+stub.embeddings = FakeEmbeddings()
 sys.modules["retrieval"] = stub
 
+from clean import clean_context
 import answer as answer_module
 from answer import answer
 
 
-def passage(id, title, text, status="VERIFIED", url=""):
-    return SimpleNamespace(page_content=title + "\n" + text, metadata={"id": id, "title": title, "status": status, "url": url, "section": "", "agency": ""})
+def passage(id, title, text, status="VERIFIED", url="", section=""):
+    return SimpleNamespace(page_content=title + "\n" + text, metadata={"id": id, "title": title, "status": status, "url": url, "section": section, "agency": ""})
 
 
 real_fact_answer = answer_module.facts.fact_answer
@@ -135,8 +154,8 @@ def test_the_first_passage_is_the_answer(found):
 
     assert kind == "answer"
     assert text == "DTI business name registration\nThe fee is PHP 500 for a city scope."
-    assert sources == [{"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": ""},
-                       {"title": "01.3 Renewal", "status": "VERIFIED", "url": ""}]
+    # The renewal passage had no sentence about the question, so it is not a source (#54).
+    assert sources == [{"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": ""}]
 
 
 def test_an_extracted_passage_can_be_the_answer_and_its_source_carries_the_url(found):
@@ -161,12 +180,12 @@ def test_the_answer_has_no_status_tags_or_section_number(found):
 
 def test_a_title_with_several_passages_is_listed_once(found):
     found([passage("K012", "01.2 DTI business name registration", "The fee is PHP 500 for a city scope."),
-           passage("K012b", "01.2 DTI business name registration", "Pay at any DTI office."),
+           passage("K012b", "01.2 DTI business name registration", "Pay the DTI business name fee at any DTI office."),
            passage("K013", "01.3 Renewal", "Register again every five years.")])
 
     _, sources, _ = answer("How much is the DTI business name fee?")
 
-    assert [source["title"] for source in sources] == ["01.2 DTI business name registration", "01.3 Renewal"]
+    assert [source["title"] for source in sources] == ["01.2 DTI business name registration"]
 
 
 def test_passage_inside_answer_distance_gives_answer(monkeypatch):
@@ -281,6 +300,112 @@ def test_a_question_about_cooking_food_to_sell_is_still_answered(monkeypatch):
     monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 0.80)])
 
     _, _, kind = answer("Do I need a permit to cook and sell food at home?")
+
+    assert kind == "answer"
+
+
+def test_two_relevant_passages_give_units_from_both(found):
+    found([passage("K012", "01.2 DTI registration", "Register your business name with DTI first."),
+           passage("K013", "01.3 DTI fee", "The DTI registration fee is PHP 500.")])
+
+    text, sources, kind = answer("How do I register with DTI and how much is the registration fee?")
+
+    assert kind == "answer"
+    assert "Register your business name with DTI first." in text
+    assert "The DTI registration fee is PHP 500." in text
+
+
+def test_a_duplicated_sentence_appears_once(found):
+    found([passage("K012", "01.2 DTI registration", "The DTI registration fee is PHP 500."),
+           passage("S00007", "BNRS FAQ", "The DTI registration fee is PHP 500.", status="VERIFIED, AUTO-EXTRACTED", url="https://bnrs.dti.gov.ph/faq")])
+
+    text, _, _ = answer("How much is the DTI registration fee?")
+
+    assert text.count("The DTI registration fee is PHP 500.") == 1
+
+
+def test_a_bullet_list_stays_whole_with_its_lead_in(found):
+    found([passage("K047", "04.7 Requirements", "Bring these for the permit:\n* Barangay clearance\n* Community tax certificate\n* Lease contract"),
+           passage("K048", "04.8 Fees", "The permit fee depends on the business.")])
+
+    text, _, _ = answer("What requirements do I bring for the permit?")
+
+    assert "Bring these for the permit:\n* Barangay clearance\n* Community tax certificate\n* Lease contract" in text
+
+
+def test_output_follows_passage_rank_then_position(found):
+    found([passage("K012", "01.2 DTI registration", "Register your business name with DTI. Then pay the registration fee at DTI."),
+           passage("K013", "01.3 Renewal", "Renew your DTI registration every five years.")])
+
+    text, _, _ = answer("How do I register with DTI and pay the registration fee and renew?")
+
+    first = text.index("Register your business name with DTI.")
+    second = text.index("Then pay the registration fee at DTI.")
+    third = text.index("Renew your DTI registration every five years.")
+    assert first < second < third
+
+
+def test_every_output_unit_is_word_for_word_from_a_passage(found):
+    passages = [passage("K012", "01.2 DTI registration", "Register your business name with DTI. The fee is PHP 500."),
+                passage("K013", "01.3 Renewal", "Renew your DTI registration every five years.")]
+    found(passages)
+
+    text, _, _ = answer("How do I register with DTI and what is the fee?")
+
+    source_text = "\n".join(clean_context(doc.page_content) for doc in passages)
+    for line in text.split("\n"):
+        for unit in re.split(r"(?<=[.!?])\s+", line):
+            assert unit in source_text
+
+
+def test_sources_list_only_the_passages_used(found):
+    found([passage("K012", "01.2 DTI registration", "The DTI registration fee is PHP 500."),
+           passage("K013", "01.3 Renewal", "Renew every five years."),
+           passage("K014", "01.4 Unrelated", "Zebras graze on savanna grass.")])
+
+    _, sources, _ = answer("How much is the DTI registration fee?")
+
+    titles = [source["title"] for source in sources]
+    assert "01.2 DTI registration" in titles
+    assert "01.4 Unrelated" not in titles
+
+
+FEE_TABLE = passage("K005", "01.2 DTI Business Name Registration > How much it costs",
+                    "How much DTI business name registration costs depends on the territorial scope chosen:\n"
+                    "| Territorial scope | Registration fee | Plus documentary stamp tax |\n"
+                    "|---|---|---|\n"
+                    "| Barangay | PHP 200 | PHP 30 |\n"
+                    "| City or municipality | PHP 500 | PHP 30 |\n"
+                    "| Regional | PHP 1,000 | PHP 30 |\n"
+                    "| National | PHP 2,000 | PHP 30 |")
+
+
+def test_a_table_keeps_all_of_its_rows(found):
+    found([FEE_TABLE, passage("K006", "01.3 Renewal", "A registration is valid for five years.")])
+
+    text, _, _ = answer("How much is the DTI business name registration fee?")
+
+    for amount in ["PHP 200", "PHP 500", "PHP 1,000", "PHP 2,000"]:
+        assert amount in text, amount
+
+
+def test_a_question_heading_keeps_the_answer_under_it(found):
+    faq = passage("K058", "01.9 Common Questions", section="01.9", text=
+                  "**Do I still pay the PHP 500 annual BIR registration fee?**\n"
+                  "No. BIR stopped collecting it effective January 22, 2024 (RMC No. 14-2024).")
+    story = passage("S00543", "DA story", "Mabilis rin ang pagproseso at pumasok kaagad sa aming IMC ang loan.", section="DA")
+    found([faq, story])
+
+    text, _, _ = answer("Do I still have to pay the PHP 500 annual BIR registration fee?")
+
+    assert "No. BIR stopped collecting it" in text
+    assert "IMC ang loan" not in text
+
+
+def test_an_empty_top_passage_does_not_raise(found):
+    found([passage("K999", "01.4 Cross-reference", ""), passage("K006", "01.3 Renewal", "Valid for five years.")])
+
+    text, _, kind = answer("What happens after five years?")
 
     assert kind == "answer"
 
