@@ -1,43 +1,26 @@
-import re
-
-import retrieval
 from generator import NO_RESULTS_REPLY, clean_context
+from retrieval import search
+
+
+def unique_sources(results):
+    """One source per title: several passages often come from the same section."""
+    sources = []
+    seen = set()
+    for doc in results:
+        title = doc.metadata["title"]
+        if title not in seen:
+            seen.add(title)
+            sources.append({"title": title, "status": doc.metadata["status"], "url": doc.metadata.get("url", "")})
+    return sources
 
 
 def answer(question):
-    results = retrieval.search(question)
+    """Answer a question from the knowledge base.
 
+    Returns (text, sources, kind), where kind is "answer" or "no_match". The answer is the
+    best passage as written: there is no model (see issue #48).
+    """
+    results = search(question)
     if not results:
         return NO_RESULTS_REPLY, [], "no_match"
-
-    text = clean_context(results[0].page_content)
-    sources = []
-
-    for doc in results:
-        content = doc.page_content
-        url = doc.metadata.get("url", "")
-
-        if not url:
-            urls = re.findall(r"https?://\S+", content)
-            cleaned_urls = []
-
-            for item in urls:
-                item = item.rstrip(".,;]")
-
-                while item.endswith(")") and item.count(")") > item.count("("):
-                    item = item[:-1]
-
-                cleaned_urls.append(item)
-
-            url = " and ".join(dict.fromkeys(cleaned_urls))
-
-        source = {
-            "title": doc.metadata["title"],
-            "status": doc.metadata.get("status", ""),
-            "url": url,
-        }
-
-        if source["title"] not in [item["title"] for item in sources]:
-            sources.append(source)
-
-    return text, sources, "answer"
+    return clean_context(results[0].page_content), unique_sources(results), "answer"

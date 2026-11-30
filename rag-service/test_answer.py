@@ -1,129 +1,74 @@
+import sys
+from types import ModuleType, SimpleNamespace
 
-from types import SimpleNamespace
+import pytest
 
-import answer
+# Importing the real retrieval module loads the embedding model and the index, so answer.py
+# gets a stub here and each test sets the results it should see.
+stub = ModuleType("retrieval")
+stub.search = lambda query: []
+sys.modules["retrieval"] = stub
 
-
-def make_doc(chunk_id, title, content, status="VERIFIED", url=""):
-    return SimpleNamespace(
-        page_content=content,
-        metadata={
-            "id": chunk_id,
-            "title": title,
-            "status": status,
-            "url": url,
-        },
-    )
+import answer as answer_module
+from answer import answer
 
 
-def test_empty_results_return_no_match(monkeypatch):
-    monkeypatch.setattr(answer.retrieval, "search", lambda question: [])
+def passage(id, title, text, status="VERIFIED", url=""):
+    return SimpleNamespace(page_content=title + "\n" + text, metadata={"id": id, "title": title, "status": status, "url": url})
 
-    text, sources, kind = answer.answer("Hello!")
+
+@pytest.fixture
+def found(monkeypatch):
+    return lambda results: monkeypatch.setattr(answer_module, "search", lambda question: results)
+
+
+def test_nothing_found_gives_no_match_without_sources(found):
+    found([])
+
+    text, sources, kind = answer("hello")
 
     assert kind == "no_match"
-    assert text == answer.NO_RESULTS_REPLY
+    assert text == answer_module.NO_RESULTS_REPLY
     assert sources == []
 
 
-def test_first_hand_checked_passage_is_the_answer(monkeypatch):
-    first = make_doc(
-        "K001",
-        "Business Registration",
-        "DTI registration is required for a sole proprietorship.",
-    )
-    second = make_doc(
-        "K002",
-        "Business Permits",
-        "A Mayor's Permit is required to operate locally.",
-    )
+def test_the_first_passage_is_the_answer(found):
+    found([passage("K012", "01.2 DTI business name registration", "The fee is PHP 500 for a city scope."),
+           passage("K013", "01.3 Renewal", "Register again every five years.")])
 
-    monkeypatch.setattr(
-        answer.retrieval,
-        "search",
-        lambda question: [first, second],
-    )
-
-    text, sources, kind = answer.answer("How do I register?")
+    text, sources, kind = answer("How much is the DTI business name fee?")
 
     assert kind == "answer"
-    assert text == "DTI registration is required for a sole proprietorship."
-    assert sources == [
-        {"title": "Business Registration", "status": "VERIFIED", "url": ""},
-        {"title": "Business Permits", "status": "VERIFIED", "url": ""},
-    ]
+    assert text == "DTI business name registration\nThe fee is PHP 500 for a city scope."
+    assert sources == [{"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": ""},
+                       {"title": "01.3 Renewal", "status": "VERIFIED", "url": ""}]
 
 
-def test_first_extracted_passage_is_the_answer_with_url(monkeypatch):
-    extracted = make_doc(
-        "S00001",
-        "DTI Business Name Registration",
-        "Register your business name through the DTI online portal.",
-        "VERIFIED, AUTO-EXTRACTED",
-        "https://www.dti.gov.ph/business-name-registration/",
-    )
+def test_an_extracted_passage_can_be_the_answer_and_its_source_carries_the_url(found):
+    found([passage("S00042", "BNRS FAQ", "Business name registration is valid for five years.",
+                   status="VERIFIED, AUTO-EXTRACTED", url="https://bnrs.dti.gov.ph/faq")])
 
-    monkeypatch.setattr(
-        answer.retrieval,
-        "search",
-        lambda question: [extracted],
-    )
-
-    text, sources, kind = answer.answer(
-        "How do I register my business name?"
-    )
+    text, sources, kind = answer("How long is a business name valid?")
 
     assert kind == "answer"
-    assert text == "Register your business name through the DTI online portal."
-    assert sources == [
-        {
-            "title": "DTI Business Name Registration",
-            "status": "VERIFIED, AUTO-EXTRACTED",
-            "url": "https://www.dti.gov.ph/business-name-registration/",
-        }
-    ]
+    assert text == "BNRS FAQ\nBusiness name registration is valid for five years."
+    assert sources == [{"title": "BNRS FAQ", "status": "VERIFIED, AUTO-EXTRACTED", "url": "https://bnrs.dti.gov.ph/faq"}]
 
 
-def test_status_tags_are_removed_from_answer(monkeypatch):
-    passage = make_doc(
-        "K001",
-        "Business Registration",
-        "DTI registration is required. (Status: VERIFIED, INTERVIEW-DERIVED)",
-    )
+def test_the_answer_has_no_status_tags_or_section_number(found):
+    found([passage("K012", "01.2 DTI business name registration",
+                   "The fee is PHP 500 for a city scope.\n(Status: VERIFIED, checked November 24, 2026)")])
 
-    monkeypatch.setattr(
-        answer.retrieval,
-        "search",
-        lambda question: [passage],
-    )
+    text, _, _ = answer("How much is the DTI business name fee?")
 
-    text, sources, kind = answer.answer("How do I register?")
-
-    assert kind == "answer"
-    assert "DTI registration is required." in text
-    assert "(Status:" not in text
+    assert text == "DTI business name registration\nThe fee is PHP 500 for a city scope."
 
 
-def test_duplicate_sources_are_listed_only_once(monkeypatch):
-    first = make_doc(
-        "K001",
-        "Business Registration",
-        "DTI registration is required for sole proprietorships.",
-    )
-    second = make_doc(
-        "K002",
-        "Business Registration",
-        "Register your business name with the DTI.",
-    )
+def test_a_title_with_several_passages_is_listed_once(found):
+    found([passage("K012", "01.2 DTI business name registration", "The fee is PHP 500 for a city scope."),
+           passage("K012b", "01.2 DTI business name registration", "Pay at any DTI office."),
+           passage("K013", "01.3 Renewal", "Register again every five years.")])
 
-    monkeypatch.setattr(
-        answer.retrieval,
-        "search",
-        lambda question: [first, second],
-    )
+    _, sources, _ = answer("How much is the DTI business name fee?")
 
-    text, sources, kind = answer.answer("How do I register?")
-
-    assert kind == "answer"
-    assert len(sources) == 1
-    assert sources[0]["title"] == "Business Registration"
+    assert [source["title"] for source in sources] == ["01.2 DTI business name registration", "01.3 Renewal"]

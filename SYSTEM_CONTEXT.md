@@ -90,7 +90,7 @@ There is no agent, router model, answer-generation model, streaming loop, or web
 | Item | Value |
 |---|---|
 | OS | Windows (team laptops) |
-| Python | Python 3.12; virtual environment in `rag-service/.venv312` |
+| Python | 3.11, venv in `rag-service/.venv` |
 | Embeddings | `sentence-transformers/all-MiniLM-L6-v2` through `HuggingFaceEmbeddings` |
 | Vector store | Chroma, folder `rag-service/chroma_db/`, collection `knowledge_base` |
 | Retrieval | Hybrid retrieval: Chroma vector similarity search + BM25 keyword search, combined using reciprocal rank fusion |
@@ -122,9 +122,9 @@ pypdf==7.1.1
 Run these commands in Command Prompt from the `rag-service` directory:
 
 ```cmd
-py -3.12 -m venv .venv312
-.\.venv312\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv312\Scripts\python.exe build_index.py
+py -3.11 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe build_index.py
 ```
 
 The embedding model is downloaded on first use. An internet connection is needed for the initial model download and knowledge-base preparation.
@@ -135,7 +135,7 @@ The embedding model is downloaded on first use. An internet connection is needed
 2. Run:
 
 ```cmd
-.\.venv312\Scripts\python.exe app.py
+.venv\Scripts\python.exe app.py
 ```
 
 3. Open http://127.0.0.1:5000/ in your browser.
@@ -143,7 +143,7 @@ The embedding model is downloaded on first use. An internet connection is needed
 ### Running tests
 
 ```cmd
-.\.venv312\Scripts\python.exe -m pytest -v
+.venv\Scripts\python.exe -m pytest -v
 ```
 
 ---
@@ -156,18 +156,25 @@ sbl-chatbot/
 ├─ docs/
 │  ├─ design.pdf
 │  ├─ test_questions.csv
+│  ├─ testset.json
+│  ├─ evaluation_retrieval.md
+│  ├─ evaluation_retrieval_results.md
 │  ├─ score_sheet.xlsx
 │  └─ handoffs/
-│     └─ 49.md
+│     ├─ 49.md
+│     ├─ 52.md
+│     └─ 58.md
 └─ rag-service/
    ├─ .gitignore
    ├─ requirements.txt
    ├─ data/
    │  ├─ chunks.json
-   │  └─ scraped_chunks.json
+   │  ├─ scraped_chunks.json
+   │  └─ facts.json
    ├─ scrape.py
    ├─ crawl.py
    ├─ build_index.py
+   ├─ facts.py
    ├─ retrieval.py
    ├─ answer.py
    ├─ generator.py
@@ -175,22 +182,23 @@ sbl-chatbot/
    ├─ ask.py
    ├─ app.py
    ├─ evaluate.py
+   ├─ evaluate_retrieval.py
    ├─ test_answer.py
    ├─ test_app.py
+   ├─ test_evaluate_retrieval.py
+   ├─ test_facts.py
    ├─ test_retrieval.py
+   ├─ test_generator.py
    ├─ test_scrape.py
-   ├─ pytest.ini
    ├─ templates/
    │  ├─ index.html
    │  └─ messages.html
-   ├─ legacy/
-   │  └─ archived files from the previous architecture
    └─ evaluation_results.md
 ```
 
-The `legacy/` directory preserves old files for reference. These files are not part of the active runtime and are excluded from normal pytest collection.
+The old agent, router, answer model, web search, model comparison and prompt-injection test files were deleted in #49; they are in the git history before that merge.
 
-Never commit `.venv312/`, `__pycache__/`, `.pytest_cache/`, `chroma_db/`, `chat.db`, `crawl_cache/`, or any API key.
+Never commit `.venv/`, `__pycache__/`, `.pytest_cache/`, `chroma_db/`, `chat.db`, `crawl_cache/`, or any API key.
 
 The Chroma index is generated locally from `data/chunks.json` and `data/scraped_chunks.json`. It is not committed to the repository.
 
@@ -282,7 +290,7 @@ The crawler:
 Run the crawler with:
 
 ```cmd
-.\.venv312\Scripts\python.exe crawl.py
+.venv\Scripts\python.exe crawl.py
 ```
 
 The crawler uses `crawl_cache/`. Delete that cache only when a fresh download is intended.
@@ -290,7 +298,7 @@ The crawler uses `crawl_cache/`. Delete that cache only when a fresh download is
 After crawling, rebuild the index:
 
 ```cmd
-.\.venv312\Scripts\python.exe build_index.py
+.venv\Scripts\python.exe build_index.py
 ```
 
 Some government websites block automated crawling. Information from those sites may be manually reviewed and added to `chunks.json`.
@@ -324,6 +332,38 @@ found = re.findall(r"\(Status: ([^)]*)\)", text)
 return found[-1] if found else ""
 ```
 
+### Facts: `rag-service/data/facts.json`
+
+Exact values (fees, requirements, offices) are stored as **facts**, not as answers to particular questions (#58). Each fact is a record that points back to the passage it came from:
+
+```json
+{
+    "id": "F001",
+    "entity": "DTI business name registration",
+    "aliases": ["DTI business name", "business name registration", "BNRS"],
+    "attribute": "fee",
+    "value": "PHP 500 (city/municipality scope) plus PHP 30 documentary stamp tax; ...",
+    "scope": "nationwide",
+    "source_id": "K005",
+    "checked": "2026-11-29"
+}
+```
+
+- `attribute` is one of `fee`, `requirements`, `office`, `eligibility`, `validity`, `processing_time`, `penalty`, `how_to_apply`.
+- `value` is a string, or a list of strings for `requirements`.
+- `scope` is one of `nationwide`, `Baguio City`, `La Trinidad`, `Benguet`, `CAR`.
+- `aliases` are other names for the thing itself, never ways of asking a question.
+- `checked` is the date (YYYY-MM-DD) someone checked the value against the source.
+
+`build_index.py` calls `facts.check_facts()` before it touches the index. The build stops, naming each bad fact, when:
+
+- a `source_id` is not in the knowledge base, or is on the leave-out list (#50; empty until #50 is merged)
+- an `attribute` or `scope` is not in the lists above
+- `checked` is not a date
+- an `id` is repeated, or two facts share the same `entity` + `attribute` + `scope`
+
+When the facts are valid, the build prints the count per attribute, for example `Loaded 3 facts: fee 1, office 1, validity 1`. The file starts with 3 example facts; #59 fills it in and #60 uses it in answers.
+
 ---
 
 ## 7. Python files
@@ -340,8 +380,13 @@ return found[-1] if found else ""
 | `scrape.py` | Extracts and cleans content from source pages. |
 | `crawl.py` | Crawls approved sources and writes extracted passages to `scraped_chunks.json`. |
 | `evaluate.py` | Runs the project evaluation questions. |
+| `evaluate_retrieval.py` | Compares retrieval setups (BM25 only, vector only, hybrid, hybrid without the hand-checked preference) on `docs/testset.json` and writes `docs/evaluation_retrieval_results.md`. |
+| `facts.py` | Loads `data/facts.json` and checks every fact (`check_facts`, `count_by_attribute`); called by `build_index.py`. |
 | `test_answer.py` | Tests the answer function. |
 | `test_app.py` | Tests Flask application behavior. |
+| `test_evaluate_retrieval.py` | Tests the hit@1/hit@3 calculation. |
+| `test_facts.py` | Tests the fact checks on small fake data. |
+| `test_generator.py` | Tests `clean_context()`. |
 | `test_retrieval.py` | Tests retrieval behavior. |
 | `test_scrape.py` | Tests scraping functions. |
 
@@ -360,7 +405,7 @@ return found[-1] if found else ""
 
 The retrieval process:
 
-1. Loads the embedding model and Chroma collection when `search()` is first called.
+1. Loads the embedding model, the Chroma collection and all passages (for BM25) when `retrieval.py` is imported.
 2. Searches Chroma for the nearest passages.
 3. Applies the existing preference to hand-checked passages.
 4. Runs BM25 keyword search over the indexed passages.
@@ -369,7 +414,7 @@ The retrieval process:
 
 The phrase identifying Baguio City and Benguet is normalized before retrieval because the knowledge base already focuses on that region.
 
-If no vector result is within `MAX_DISTANCE`, retrieval returns an empty list.
+If no vector result is within `MAX_DISTANCE`, retrieval returns an empty list, so greetings, thanks, small talk and gibberish get `NO_RESULTS_REPLY` without sources (issue #42). Every test-set question has a passage closer than 1.29, and those messages are all further than 1.52 (checked November 24, 2026). Re-check after big knowledge base changes or a new embedding model. Some off-topic questions (cooking, tourist spots) still fall inside the cutoff; #53 handles them.
 
 ### Answer function
 
@@ -390,7 +435,7 @@ The supported kinds are:
 - `answer`: a retrieved passage was found and returned.
 - `no_match`: no sufficiently close passage was found.
 
-When a passage is found, the first retrieved passage is cleaned using `clean_context()`. Sources are collected from the retrieved documents and duplicate titles are excluded.
+When a passage is found, the first retrieved passage is cleaned using `clean_context()`. Hand-checked and extracted passages are one knowledge base: either can be the answer, and an extracted passage's source carries its URL. Sources are collected from the retrieved documents and duplicate titles are excluded.
 
 When no passage is found, the function returns `NO_RESULTS_REPLY`, an empty sources list, and `no_match`.
 
@@ -456,11 +501,10 @@ CREATE TABLE IF NOT EXISTS messages (
 | BM25 keyword search | Helps retrieve passages containing important words and phrases from the question. |
 | Reciprocal rank fusion | Combines the vector and keyword rankings into one result list. |
 | Top five passages | Allows retrieval to consider multiple relevant candidates while keeping the returned result set manageable. |
-| Hand-checked passage preference | Gives manually reviewed passages the existing ranking preference over automatically extracted passages. |
+| Hand-checked passage preference (`HAND_CHECKED_BONUS = 0.1`) | Without it, extracted pages crowded out the passage with the answer (issue #30, e.g. "TESDA STEP"). It stays until #52 measures whether it still helps once #50 leaves out news and story passages. |
 | Extractive answering | Returns a passage from the knowledge base instead of asking a language model to generate an answer. |
 | `clean_context()` | Removes unwanted labels and formatting from retrieved passage text before displaying it. |
 | Sources from retrieved documents | Prevents the system from inventing source references. |
-| Lazy retrieval initialization | Avoids loading the embedding model and Chroma resources until retrieval is first needed. |
 | Flask + Jinja + SQLite | Keeps the local application simple and uses one Python-based server. |
 | Flask on `127.0.0.1` | Runs the application locally on the team member's computer. |
 
@@ -520,13 +564,13 @@ Done. The collection has 1420 chunks (306 hand-checked + 1114 extracted).
 Run the complete test suite:
 
 ```cmd
-.\.venv312\Scripts\python.exe -m pytest -v
+.venv\Scripts\python.exe -m pytest -v
 ```
 
 The current verified test result for Issue #49 is:
 
 ```text
-39 passed
+45 passed
 ```
 
 Tests should cover:
@@ -535,10 +579,30 @@ Tests should cover:
 - Answer behavior when no passages are found.
 - Source collection and duplicate handling.
 - Flask request validation and response behavior.
-- Retrieval behavior.
+- `clean_context()` cleaning.
+- Retrieval behavior (needs the built index).
 - Scraping behavior.
 
 Run tests again after making changes to the application.
+
+### Retrieval evaluation
+
+`evaluate_retrieval.py` (#52) runs the 60 questions in `docs/testset.json` through four retrieval setups and reports hit@1, hit@3 and how many decline questions get nothing back. It needs the built index:
+
+```cmd
+.venv\Scripts\python.exe evaluate_retrieval.py
+```
+
+Results from November 29, 2026, before #50 (details in `docs/evaluation_retrieval.md`):
+
+| Setup | hit@1 (after check) | hit@3 |
+|---|---|---|
+| BM25 only | 58% | 72% |
+| vector only | 76% | 82% |
+| hybrid (current `search`) | 72% | 82% |
+| hybrid, no hand-checked preference | 66% | 80% |
+
+None of the 10 decline questions is declined. Re-run it after any change to retrieval or the knowledge base.
 
 ---
 
@@ -550,7 +614,9 @@ Run tests again after making changes to the application.
 - The quality of the answer depends on the coverage and quality of the local knowledge base.
 - If a topic is missing from the knowledge base, the system returns the fixed no-results reply.
 - The embedding model and Chroma index require local disk space.
-- The first retrieval request may take longer because the embedding model and index resources are initialized.
+- Starting the app takes several seconds because `retrieval.py` loads the embedding model and the index on import.
+- Passages written as Markdown tables (e.g. the DTI fee table) show as raw `|` text; `format_answer` only handles bold and bullets.
+- Some off-topic questions (cooking, tourist spots) still get a business passage; #53 adds the answer cutoff.
 - The application runs locally and does not provide live updates from government websites.
 - The knowledge base must be updated and re-indexed when new information is added.
 
@@ -567,5 +633,6 @@ For Issue #49, the active answering architecture is:
 3. `app.py` handles the browser request and saves chat history.
 4. `ask.py` provides a terminal interface.
 5. Unit tests verify the answer, application, retrieval, and scraping behavior.
+6. `evaluate_retrieval.py` (#52) measures which retrieval setup puts the right passage first. Run it after each round that changes retrieval or the knowledge base.
 
 The current architecture does not use an agent, router, LLM answer generator, or web-search tool.

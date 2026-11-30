@@ -10,6 +10,8 @@ from langchain_chroma import Chroma
 from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
 
 
+import facts
+
 BASE = Path(__file__).parent
 EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 DB_PATH = BASE / "chroma_db"
@@ -117,18 +119,18 @@ def get_last_checked(text):
 def clean_context(text):
     text = str(text or "")
 
-    text = re.sub(
-        r"\(Status:\s*[^)]*\)",
-        "",
-        text,
-        flags=re.IGNORECASE,
-    )
+fact_records = facts.load_facts()
+problems = facts.check_facts(fact_records, {c["id"] for c in chunks})
+if problems:
+    for problem in problems:
+        print(f"Bad fact: {problem}")
+    raise SystemExit(f"{len(problems)} problems in data/facts.json. Fix them and run the build again.")
+print(f"Loaded {len(fact_records)} facts: " + ", ".join(f"{attribute} {count}" for attribute, count in sorted(facts.count_by_attribute(fact_records).items())))
 
-    text = re.sub(
-        r"\(checked\s+[^)]*\)",
-        "",
-        text,
-        flags=re.IGNORECASE,
+documents = [
+    Document(
+        page_content=c["title"] + "\n" + c["text"],
+        metadata={"id": c["id"], "section": c["section"], "title": c["title"], "status": get_status(c["text"]), "url": c.get("url", "")},
     )
 
     text = re.sub(

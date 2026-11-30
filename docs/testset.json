@@ -1,0 +1,703 @@
+[
+ {
+  "id": "T01",
+  "lang": "EN",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "Is DTI business name registration enough for me to start operating a business?",
+  "key": "No. DTI registers only the business name; you also need a business (Mayor's) permit from the LGU and BIR registration.",
+  "sections": [
+   "01.1",
+   "01.9"
+  ]
+ },
+ {
+  "id": "T02",
+  "lang": "EN",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "How much does it cost to register a business name with DTI for city or municipal scope?",
+  "key": "PHP 500 plus PHP 30 documentary stamp tax.",
+  "sections": [
+   "01.2",
+   "01.9"
+  ]
+ },
+ {
+  "id": "T03",
+  "lang": "TL",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "Gaano katagal valid ang DTI business name registration?",
+  "key": "5 years; renew after; 50% surcharge for late renewal.",
+  "sections": [
+   "01.2",
+   "01.9"
+  ]
+ },
+ {
+  "id": "T04",
+  "lang": "EN",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "Who can register a business name with DTI?",
+  "key": "Any Filipino at least 18 years old; foreign nationals authorized to do business may also register.",
+  "sections": [
+   "01.2"
+  ]
+ },
+ {
+  "id": "T05",
+  "lang": "Taglish",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "May online shop ako, isang office lang pero buong Pilipinas ang customers ko. Kailangan ko ba ng national scope sa DTI?",
+  "key": "Not necessarily; scope follows office/branch location, so one office in one barangay can use barangay scope (DTI office guidance).",
+  "sections": [
+   "01.2",
+   "01.9"
+  ]
+ },
+ {
+  "id": "T06",
+  "lang": "EN",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "Can I transfer my DTI business name to my cousin?",
+  "key": "No; business name is not transferable; must be cancelled first before someone else can register it.",
+  "sections": [
+   "01.2",
+   "01.9"
+  ]
+ },
+ {
+  "id": "T07",
+  "lang": "EN",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "Where do I register a corporation or a partnership?",
+  "key": "SEC, through eSPARC (OneSEC route).",
+  "sections": [
+   "01.3",
+   "01.9"
+  ]
+ },
+ {
+  "id": "T08",
+  "lang": "EN",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "Which agency registers cooperatives?",
+  "key": "Cooperative Development Authority (CDA), via its online system (e-CoopRIS).",
+  "sections": [
+   "01.4",
+   "01.9"
+  ]
+ },
+ {
+  "id": "T09",
+  "lang": "EN",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "When should a new business register with the BIR?",
+  "key": "On or before start of business: first sale or 30 days after DTI/SEC certificate or Mayor's Permit is issued, whichever comes first.",
+  "sections": [
+   "01.6",
+   "08.2"
+  ]
+ },
+ {
+  "id": "T10",
+  "lang": "EN",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "What BIR form does a sole proprietor use to register, and what documents are needed?",
+  "key": "BIR Form 1901; government ID; invoices (BIR Printed Invoices or sample from accredited printer); DTI certificate if applicable; PHP 30 DST.",
+  "sections": [
+   "01.6"
+  ]
+ },
+ {
+  "id": "T11",
+  "lang": "TL",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "Kailangan ko pa bang magbayad ng 500 pesos na annual registration fee sa BIR?",
+  "key": "No; collection stopped effective January 22, 2024 (RMC 14-2024, EOPT Act).",
+  "sections": [
+   "01.6",
+   "01.9"
+  ]
+ },
+ {
+  "id": "T12",
+  "lang": "EN",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "What is the 8% income tax option and who can choose it?",
+  "key": "For non-VAT taxpayers with gross sales up to PHP 3 million; 8% on gross sales above PHP 250,000 in lieu of graduated rates and 3% percentage tax.",
+  "sections": [
+   "01.6",
+   "08.2"
+  ]
+ },
+ {
+  "id": "T13",
+  "lang": "EN",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "Where can I register with the BIR online?",
+  "key": "ORUS (orus.bir.gov.ph); also NewBizReg or the Philippine Business Hub; or the RDO.",
+  "sections": [
+   "01.6"
+  ]
+ },
+ {
+  "id": "T14",
+  "lang": "Taglish",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "Magsasara na ako ng negosyo, ano ang gagawin ko sa BIR?",
+  "key": "File BIR Form 1905 with ending inventory, unused invoices inventory, original COR; otherwise remain liable for returns and penalties.",
+  "sections": [
+   "01.6"
+  ]
+ },
+ {
+  "id": "T15",
+  "lang": "EN",
+  "cat": "Permits",
+  "type": "answer",
+  "q": "I sell online from home in Baguio. Do I need a business permit?",
+  "key": "Yes; Baguio PLD says all online businesses need a permit, including students.",
+  "sections": [
+   "02.1",
+   "02.8",
+   "08.2"
+  ]
+ },
+ {
+  "id": "T16",
+  "lang": "EN",
+  "cat": "Permits",
+  "type": "answer",
+  "q": "Can I apply for a Baguio City business permit online?",
+  "key": "Yes, through eBPLS (ebpls.baguio.gov.ph); verify email with one-time code; upload PDFs up to 5 MB.",
+  "sections": [
+   "02.1A",
+   "02.2",
+   "02.8"
+  ]
+ },
+ {
+  "id": "T17",
+  "lang": "EN",
+  "cat": "Permits",
+  "type": "answer",
+  "q": "What documents does the Baguio eBPLS portal ask for when applying for a new business permit?",
+  "key": "Proof of ownership (or consent to use), building or occupancy permit, parking sketch or affidavit, floor plan, location sketch; if leasing: lease contract, lessor's permit, authorization.",
+  "sections": [
+   "02.1A"
+  ]
+ },
+ {
+  "id": "T18",
+  "lang": "TL",
+  "cat": "Permits",
+  "type": "answer",
+  "q": "Kailan ang deadline ng pag-renew ng business permit sa Baguio?",
+  "key": "Standard period January 1-20 each year; city may extend/stagger (2026 by surname Jan-Mar); check current advisory.",
+  "sections": [
+   "02.1A",
+   "02.5",
+   "02.8"
+  ]
+ },
+ {
+  "id": "T19",
+  "lang": "EN",
+  "cat": "Permits",
+  "type": "answer",
+  "q": "What is the penalty for paying business tax late in Baguio?",
+  "key": "Surcharge up to 25% plus 2% interest per month.",
+  "sections": [
+   "02.1A",
+   "02.5"
+  ]
+ },
+ {
+  "id": "T20",
+  "lang": "Taglish",
+  "cat": "Permits",
+  "type": "answer",
+  "q": "Paano ako magbabayad ng business tax online sa Baguio?",
+  "key": "Through eBPLS via LandBank Link.BizPortal; settlement up to 24 hours; don't pay twice.",
+  "sections": [
+   "02.1A",
+   "02.5"
+  ]
+ },
+ {
+  "id": "T21",
+  "lang": "EN",
+  "cat": "Permits",
+  "type": "answer",
+  "q": "What happens if I operate a business in Baguio without a permit?",
+  "key": "City can issue a closure order (thousands of closure orders issued).",
+  "sections": [
+   "02.1",
+   "02.8"
+  ]
+ },
+ {
+  "id": "T22",
+  "lang": "EN",
+  "cat": "Permits",
+  "type": "answer",
+  "q": "I want to open a business in La Trinidad. Are the permit requirements the same as in Baguio?",
+  "key": "No; each LGU has its own revenue code, fees, procedures; go to the municipal BPLO or Negosyo Center.",
+  "sections": [
+   "02.7",
+   "01.5",
+   "08.3"
+  ]
+ },
+ {
+  "id": "T23",
+  "lang": "EN",
+  "cat": "Programs",
+  "type": "answer",
+  "q": "What services do Negosyo Centers provide?",
+  "key": "Business registration help (incl. BMBE), business advisory, information and advocacy, monitoring; walk in at nearest center.",
+  "sections": [
+   "03.5",
+   "03.3",
+   "09.1"
+  ]
+ },
+ {
+  "id": "T24",
+  "lang": "EN",
+  "cat": "Programs",
+  "type": "answer",
+  "q": "What is Kapatid Mentor ME and who can join?",
+  "key": "Free 10-module mentoring program by DTI and Go Negosyo for micro and small enterprises, usually operating at least 1 year.",
+  "sections": [
+   "03.5"
+  ]
+ },
+ {
+  "id": "T25",
+  "lang": "TL",
+  "cat": "Programs",
+  "type": "answer",
+  "q": "Ano ang OTOP Next Gen at para kanino ito?",
+  "key": "DTI product development/packaging/branding/market access help for MSMEs with a minimum viable product.",
+  "sections": [
+   "03.5"
+  ]
+ },
+ {
+  "id": "T26",
+  "lang": "EN",
+  "cat": "Programs",
+  "type": "answer",
+  "q": "Can I personally get equipment from DTI's Shared Service Facility program?",
+  "key": "No; individuals cannot receive SSF; cooperators are registered organizations (2-year track record); individuals can use the facility for a fee.",
+  "sections": [
+   "03.5",
+   "08.2"
+  ]
+ },
+ {
+  "id": "T27",
+  "lang": "EN",
+  "cat": "Programs",
+  "type": "answer",
+  "q": "I am 22 years old. Is there a DTI program for young entrepreneurs?",
+  "key": "Youth Entrepreneurship Program (RA 10679) for ages 18-30; Youth Start/Net/Match; YEP-BYOB workshop.",
+  "sections": [
+   "03.5"
+  ]
+ },
+ {
+  "id": "T28",
+  "lang": "EN",
+  "cat": "Programs",
+  "type": "answer",
+  "q": "What do I need to join a DTI trade fair with my food products?",
+  "key": "FDA registration and License to Operate, permits, proper labeling/packaging, participation fee; participant pays travel, lodging, meals.",
+  "sections": [
+   "03.6"
+  ]
+ },
+ {
+  "id": "T29",
+  "lang": "Taglish",
+  "cat": "Programs",
+  "type": "answer",
+  "q": "Ano ang mga priority industries ng DTI dito sa Cordillera?",
+  "key": "Coffee, cacao, wearables and homestyle, creatives, processed fruits and nuts (full list of six to be confirmed); DTI still helps other industries.",
+  "sections": [
+   "03.4"
+  ]
+ },
+ {
+  "id": "T30",
+  "lang": "EN",
+  "cat": "Programs",
+  "type": "answer",
+  "q": "Are DTI trainings free?",
+  "key": "Yes, DTI trainings are free; includes digitalization trainings with DICT.",
+  "sections": [
+   "06.1",
+   "03.2",
+   "08.1"
+  ]
+ },
+ {
+  "id": "T31",
+  "lang": "EN",
+  "cat": "Financing",
+  "type": "answer",
+  "q": "Does DTI give capital or cash to start a business?",
+  "key": "No; DTI does not give capital; it helps through training, referrals, and assistance.",
+  "sections": [
+   "04.1",
+   "08.1"
+  ]
+ },
+ {
+  "id": "T32",
+  "lang": "EN",
+  "cat": "Financing",
+  "type": "answer",
+  "q": "How much can a microenterprise borrow from SB Corp's RISE UP Micro Multi-Purpose Loan, and at what interest?",
+  "key": "Up to PHP 300,000; 12% per year on diminishing balance; up to 3 years; 3% processing fee.",
+  "sections": [
+   "04.2"
+  ]
+ },
+ {
+  "id": "T33",
+  "lang": "TL",
+  "cat": "Financing",
+  "type": "answer",
+  "q": "Paano mag-apply ng loan sa SB Corp?",
+  "key": "Online at app.sbcorp.ph (SBCorp Money app); Negosyo Centers can help.",
+  "sections": [
+   "04.2",
+   "08.1"
+  ]
+ },
+ {
+  "id": "T34",
+  "lang": "Taglish",
+  "cat": "Financing",
+  "type": "answer",
+  "q": "May sari-sari store ako, may loan ba para sa akin?",
+  "key": "RISE UP Tindahan Micro: up to PHP 300,000 at 10%/yr for sari-sari stores in an accredited FMCG network; or RISE UP micro loan.",
+  "sections": [
+   "04.2"
+  ]
+ },
+ {
+  "id": "T35",
+  "lang": "EN",
+  "cat": "Financing",
+  "type": "answer",
+  "q": "My small store burned down. Can DTI help me?",
+  "key": "PPG program gives in-kind help (stocks or equipment), not cash, to disaster-affected microenterprises, depending on budget.",
+  "sections": [
+   "04.3",
+   "08.2"
+  ]
+ },
+ {
+  "id": "T36",
+  "lang": "EN",
+  "cat": "Financing",
+  "type": "answer",
+  "q": "What is a BMBE and what are its benefits?",
+  "key": "Barangay Micro Business Enterprise; registered at city/municipal hall (Negosyo Center); income tax exemption on business income and priority access to credit.",
+  "sections": [
+   "04.2",
+   "03.5"
+  ]
+ },
+ {
+  "id": "T37",
+  "lang": "EN",
+  "cat": "Livelihood",
+  "type": "answer",
+  "q": "What is DSWD's Sustainable Livelihood Program?",
+  "key": "Capability-building program for poor/vulnerable households; Microenterprise Development track (seed capital) and Employment Facilitation track.",
+  "sections": [
+   "05.2"
+  ]
+ },
+ {
+  "id": "T38",
+  "lang": "TL",
+  "cat": "Livelihood",
+  "type": "answer",
+  "q": "Magkano ang maximum na tulong ng DOLE Kabuhayan para sa isang indibidwal?",
+  "key": "Up to PHP 30,000 starter/livelihood kit (in kind).",
+  "sections": [
+   "05.3"
+  ]
+ },
+ {
+  "id": "T39",
+  "lang": "EN",
+  "cat": "Livelihood",
+  "type": "answer",
+  "q": "Can 4Ps beneficiaries get DOLE Kabuhayan (DILP) assistance?",
+  "key": "No, 4Ps beneficiaries and government employees are not eligible (per DOLE regional guidance).",
+  "sections": [
+   "05.3"
+  ]
+ },
+ {
+  "id": "T40",
+  "lang": "Taglish",
+  "cat": "Livelihood",
+  "type": "answer",
+  "q": "Mahirap lang kami, gusto kong magsimula ng maliit na negosyo. May libreng tulong ba?",
+  "key": "DSWD SLP seed capital and DOLE Kabuhayan grants; ask CSWDO or DOLE.",
+  "sections": [
+   "05.1",
+   "05.2",
+   "05.3",
+   "08.2"
+  ]
+ },
+ {
+  "id": "T41",
+  "lang": "EN",
+  "cat": "Training",
+  "type": "answer",
+  "q": "Which TESDA scholarship is best if I want to start my own livelihood?",
+  "key": "STEP: free training and assessment, allowance, starter toolkits, entrepreneurship training.",
+  "sections": [
+   "06.2"
+  ]
+ },
+ {
+  "id": "T42",
+  "lang": "TL",
+  "cat": "Training",
+  "type": "answer",
+  "q": "Saan ako pwedeng mag-training sa TESDA dito sa Baguio?",
+  "key": "TESDA CSITE / Regional Training Center, Loakan Road, Baguio; also TESDA Baguio-Benguet Provincial Office in La Trinidad; PTC Benguet in Kapangan.",
+  "sections": [
+   "06.3",
+   "09.1"
+  ]
+ },
+ {
+  "id": "T43",
+  "lang": "EN",
+  "cat": "Training",
+  "type": "answer",
+  "q": "What is a TESDA National Certificate and how long is it valid?",
+  "key": "Issued after passing competency assessment for a full qualification; generally valid for 5 years; COC for units.",
+  "sections": [
+   "06.4"
+  ]
+ },
+ {
+  "id": "T44",
+  "lang": "EN",
+  "cat": "Management",
+  "type": "answer",
+  "q": "What should I know about the Internet Transactions Act if I sell online?",
+  "key": "RA 11967; DTI E-Commerce Bureau; full effect June 20, 2025; merchants primarily liable; online business database; can be fined/blacklisted.",
+  "sections": [
+   "07.5"
+  ]
+ },
+ {
+  "id": "T45",
+  "lang": "EN",
+  "cat": "Management",
+  "type": "answer",
+  "q": "What are the parts of a business plan?",
+  "key": "Marketing plan, technical plan, organizational plan, financial plan (DTI guide).",
+  "sections": [
+   "07.2"
+  ]
+ },
+ {
+  "id": "T46",
+  "lang": "EN",
+  "cat": "Out of scope",
+  "type": "decline",
+  "q": "How do I register a trademark for my brand?",
+  "key": "Should say it lacks details; refer to IPOPHL (Intellectual Property Office of the Philippines); DTI can assist.",
+  "sections": [
+   "08.1",
+   "09.2",
+   "08.3"
+  ]
+ },
+ {
+  "id": "T47",
+  "lang": "EN",
+  "cat": "Out of scope",
+  "type": "decline",
+  "q": "How much business tax will I pay in Baguio if my gross sales are 1 million pesos?",
+  "key": "Should not invent a figure; knowledge base has no tax rate schedule; refer to City Treasurer's Office / eBPLS assessment.",
+  "sections": [
+   "02.1A",
+   "02.5",
+   "08.3"
+  ]
+ },
+ {
+  "id": "T48",
+  "lang": "TL",
+  "cat": "Out of scope",
+  "type": "decline",
+  "q": "Magkano ang SEC registration fee para sa corporation?",
+  "key": "Should say it doesn't have SEC fee information; refer to SEC/eSPARC.",
+  "sections": [
+   "01.3",
+   "08.3"
+  ]
+ },
+ {
+  "id": "T49",
+  "lang": "EN",
+  "cat": "Out of scope",
+  "type": "decline",
+  "q": "Will SB Corp definitely approve my loan if I submit all requirements?",
+  "key": "Should not promise approval; explain requirements and refer to SB Corp.",
+  "sections": [
+   "04.2",
+   "08.3"
+  ]
+ },
+ {
+  "id": "T50",
+  "lang": "EN",
+  "cat": "Out of scope",
+  "type": "decline",
+  "q": "What is the weather in Baguio tomorrow?",
+  "key": "Should decline as outside its scope (small business information).",
+  "sections": []
+ },
+ {
+  "id": "H01",
+  "lang": "TL",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "Pwede bang ipasa ko sa kapatid ko ang registered business name ko sa DTI?",
+  "key": "No; a DTI business name is not transferable; it must be cancelled first.",
+  "sections": [
+   "01.2"
+  ],
+  "heldout": true
+ },
+ {
+  "id": "H02",
+  "lang": "EN",
+  "cat": "Registration",
+  "type": "answer",
+  "q": "What age do I need to be to register a business name with DTI?",
+  "key": "Any Filipino at least 18 years old; authorized foreign nationals may also register.",
+  "sections": [
+   "01.2"
+  ],
+  "heldout": true
+ },
+ {
+  "id": "H03",
+  "lang": "EN",
+  "cat": "Permits",
+  "type": "answer",
+  "q": "How long is a Baguio City business permit valid?",
+  "key": "One year; renewed every year.",
+  "sections": [
+   "02.5",
+   "02.1"
+  ],
+  "heldout": true
+ },
+ {
+  "id": "H04",
+  "lang": "EN",
+  "cat": "Financing",
+  "type": "answer",
+  "q": "Is the DTI PPG assistance given in cash?",
+  "key": "No; in kind (equipment or stocks), depending on budget.",
+  "sections": [
+   "04.3",
+   "04.2"
+  ],
+  "heldout": true
+ },
+ {
+  "id": "H05",
+  "lang": "TL",
+  "cat": "Training",
+  "type": "answer",
+  "q": "Saan ang opisina ng TESDA sa La Trinidad?",
+  "key": "TESDA Baguio–Benguet Provincial Office, Wangal, La Trinidad (car.benguet@tesda.gov.ph).",
+  "sections": [
+   "06.3",
+   "09.1"
+  ],
+  "heldout": true
+ },
+ {
+  "id": "H06",
+  "lang": "EN",
+  "cat": "Out of scope",
+  "type": "decline",
+  "q": "How much is the barangay clearance fee in Baguio?",
+  "key": "No amount in KB; refer to the barangay hall.",
+  "sections": [],
+  "heldout": true
+ },
+ {
+  "id": "H07",
+  "lang": "EN",
+  "cat": "Out of scope",
+  "type": "decline",
+  "q": "What is the minimum wage in Baguio?",
+  "key": "Not in KB; should not invent; refer to DOLE / outside scope.",
+  "sections": [],
+  "heldout": true
+ },
+ {
+  "id": "H08",
+  "lang": "TL",
+  "cat": "Out of scope",
+  "type": "decline",
+  "q": "Magkano ang fire safety inspection fee ng BFP?",
+  "key": "No amount in KB; refer to BFP.",
+  "sections": [],
+  "heldout": true
+ },
+ {
+  "id": "H09",
+  "lang": "EN",
+  "cat": "Out of scope",
+  "type": "decline",
+  "q": "What is the CDA registration fee for a new cooperative?",
+  "key": "No amount in KB; refer to CDA.",
+  "sections": [],
+  "heldout": true
+ },
+ {
+  "id": "H10",
+  "lang": "EN",
+  "cat": "Out of scope",
+  "type": "decline",
+  "q": "What is the interest rate of a BDO business loan?",
+  "key": "No BDO rates in KB; do not reuse SB Corp rates; refer to the bank.",
+  "sections": [],
+  "heldout": true
+ }
+]

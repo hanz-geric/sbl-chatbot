@@ -1,4 +1,3 @@
-
 import sys
 import time
 
@@ -29,11 +28,8 @@ if len(sys.argv) > 1:
     ask(" ".join(sys.argv[1:]))
 else:
     print("Small Business and Livelihood Assistant. Type a question, or press Enter to quit.")
-
     while True:
         question = input("\nYou: ").strip()
-
         if not question:
             break
-
         ask(question)
