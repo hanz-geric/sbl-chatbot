@@ -204,7 +204,7 @@ def test_new_chat_starts_empty_and_keeps_old_messages(client, monkeypatch):
     with client.session_transaction() as state:
         new_chat = state["chat"]
     assert new_chat != old_chat
-    assert client.get("/").get_data(as_text=True).find("First chat question") == -1
+    assert client.get("/messages").get_data(as_text=True).find("First chat question") == -1
 
     with app.get_db() as db:
         old_messages = db.execute(
@@ -343,3 +343,111 @@ def test_header_chat_buttons_and_mobile_layout_are_present(tmp_path, monkeypatch
     assert 'id="deleteChatButton"' in html
     assert "Delete this chat? This can&#39;t be undone." in html or "Delete this chat? This can't be undone." in html
     assert "@media (max-width: 600px)" in html
+
+
+def add_conversation(chat_id, owner, title, created_at, question=None):
+    with app.get_db() as db:
+        db.execute(
+            "INSERT INTO conversations(id, owner, title, created_at) VALUES(?,?,?,?)",
+            (chat_id, owner, title, created_at),
+        )
+        if question:
+            db.execute(
+                "INSERT INTO messages(session_id, role, content) VALUES(?,?,?)",
+                (chat_id, "user", question),
+            )
+
+
+def sign_in(client, owner, chat=None):
+    with client.session_transaction() as state:
+        state["sid"] = owner
+        state["chat"] = chat or owner
+
+
+def test_chat_list_shows_only_this_browsers_conversations_newest_first(client):
+    sign_in(client, "owner-a")
+    add_conversation("a-old", "owner-a", "Oldest question", "2026-11-01 08:00:00")
+    add_conversation("a-new", "owner-a", "Newest question", "2026-11-03 08:00:00")
+    add_conversation("a-mid", "owner-a", "Middle question", "2026-11-02 08:00:00")
+    add_conversation("b-1", "owner-b", "Someone else's question", "2026-11-04 08:00:00")
+
+    html = client.get("/chats").get_data(as_text=True)
+
+    assert "Someone else" not in html
+    assert html.index("Newest question") < html.index("Middle question") < html.index("Oldest question")
+
+
+def test_the_open_conversation_is_highlighted_and_titles_are_escaped(client):
+    sign_in(client, "owner-a", chat="a-2")
+    add_conversation("a-1", "owner-a", "First", "2026-11-01 08:00:00")
+    add_conversation("a-2", "owner-a", "<b>Second</b>", "2026-11-02 08:00:00")
+
+    html = client.get("/chats").get_data(as_text=True)
+
+    assert "&lt;b&gt;Second&lt;/b&gt;" in html
+    assert "<b>Second</b>" not in html
+    assert html.count('class="chat-item current"') == 1
+    assert html.index("current") < html.index("Second") < html.index("First")
+
+
+def test_opening_another_owners_conversation_is_refused(client):
+    sign_in(client, "owner-a", chat="a-1")
+    add_conversation("a-1", "owner-a", "Mine", "2026-11-01 08:00:00", question="My private question")
+    add_conversation("b-1", "owner-b", "Theirs", "2026-11-02 08:00:00", question="Their private question")
+
+    response = client.post("/chats/b-1/open")
+
+    assert response.status_code == 404
+    with client.session_transaction() as state:
+        assert state["chat"] == "a-1"
+    assert "Their private question" not in client.get("/messages").get_data(as_text=True)
+
+
+def test_opening_a_conversation_switches_what_messages_returns(client):
+    sign_in(client, "owner-a", chat="a-1")
+    add_conversation("a-1", "owner-a", "One", "2026-11-01 08:00:00", question="Question in chat one")
+    add_conversation("a-2", "owner-a", "Two", "2026-11-02 08:00:00", question="Question in chat two")
+
+    response = client.post("/chats/a-2/open")
+
+    assert response.get_json() == {"status": "ok"}
+    html = client.get("/messages").get_data(as_text=True)
+    assert "Question in chat two" in html
+    assert "Question in chat one" not in html
+
+
+def test_deleting_from_the_list_removes_only_that_conversation(client):
+    sign_in(client, "owner-a", chat="a-1")
+    add_conversation("a-1", "owner-a", "One", "2026-11-01 08:00:00", question="Question in chat one")
+    add_conversation("a-2", "owner-a", "Two", "2026-11-02 08:00:00", question="Question in chat two")
+    add_conversation("b-1", "owner-b", "Theirs", "2026-11-03 08:00:00", question="Their question")
+
+    assert client.post("/chats/b-1/delete").status_code == 404
+    assert client.post("/chats/a-2/delete").get_json() == {"status": "ok"}
+
+    with app.get_db() as db:
+        ids = {row["id"] for row in db.execute("SELECT id FROM conversations")}
+        kept = {row["session_id"] for row in db.execute("SELECT session_id FROM messages")}
+    assert ids == {"a-1", "b-1"}
+    assert kept == {"a-1", "b-1"}
+    with client.session_transaction() as state:
+        assert state["chat"] == "a-1"
+
+
+def test_deleting_the_open_conversation_starts_a_new_chat(client):
+    sign_in(client, "owner-a", chat="a-1")
+    add_conversation("a-1", "owner-a", "One", "2026-11-01 08:00:00", question="Question in chat one")
+
+    client.post("/chats/a-1/delete")
+
+    with client.session_transaction() as state:
+        assert state["chat"] != "a-1"
+    assert "Question in chat one" not in client.get("/messages").get_data(as_text=True)
+
+
+def test_page_has_the_sidebar_and_phone_menu_button(client):
+    html = client.get("/").get_data(as_text=True)
+
+    assert 'id="chatList"' in html
+    assert 'id="menuButton"' in html
+    assert "confirm(" in html

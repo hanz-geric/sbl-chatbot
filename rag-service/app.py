@@ -130,10 +130,58 @@ def create_conversation(owner, chat_id, title):
         )
 
 
+def get_chats(owner):
+    # Newest first; created_at has one-second resolution, so rowid breaks ties.
+    with get_db() as db:
+        rows = db.execute(
+            "SELECT id, title FROM conversations WHERE owner = ? ORDER BY created_at DESC, rowid DESC",
+            (owner,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def owns_chat(owner, chat_id):
+    with get_db() as db:
+        return db.execute(
+            "SELECT id FROM conversations WHERE id = ? AND owner = ?",
+            (chat_id, owner),
+        ).fetchone() is not None
+
+
+def not_found():
+    return jsonify({"status": "failed", "message": "Chat not found."}), 404
+
+
 @app.get("/")
 def index():
     chat_id = get_chat_id()
-    return render_template("index.html", messages=get_messages(chat_id))
+    return render_template("index.html", messages=get_messages(chat_id), chats=get_chats(get_session_id()), current_chat=chat_id)
+
+
+@app.get("/chats")
+def chats():
+    chat_id = get_chat_id()
+    return render_template("chat_list.html", chats=get_chats(get_session_id()), current_chat=chat_id)
+
+
+@app.post("/chats/<chat_id>/open")
+def open_chat(chat_id):
+    if not owns_chat(get_session_id(), chat_id):
+        return not_found()
+    session["chat"] = chat_id
+    return jsonify({"status": "ok"})
+
+
+@app.post("/chats/<chat_id>/delete")
+def delete_chat_from_list(chat_id):
+    if not owns_chat(get_session_id(), chat_id):
+        return not_found()
+    with get_db() as db:
+        db.execute("DELETE FROM messages WHERE session_id = ?", (chat_id,))
+        db.execute("DELETE FROM conversations WHERE id = ?", (chat_id,))
+    if session.get("chat") == chat_id:
+        session["chat"] = secrets.token_hex(16)
+    return jsonify({"status": "ok"})
 
 
 @app.get("/messages")
