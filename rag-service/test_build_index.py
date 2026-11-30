@@ -335,3 +335,70 @@ def test_region_specific_ceremony_is_excluded():
 
     assert result["documents"] == []
     assert result["region_counts"] == {"DA": 1}
+
+def test_a_fact_citing_a_left_out_passage_is_reported():
+    kept = {
+        "id": "K100",
+        "section": "01.2",
+        "title": "01.2 DTI business name registration",
+        "text": (
+            "Business name registration costs PHP 500 for a city or municipal scope, "
+            "plus PHP 30 documentary stamp tax. Pay at any DTI office or through BNRS. "
+            "(Status: VERIFIED) (checked 2026-11-24)"
+        ),
+    }
+    story = {
+        "id": "S900",
+        "section": "DA",
+        "title": "Success Story: Farmer thrives after loan",
+        "text": (
+            "The farmer shares her journey after receiving financial support. "
+            "She says the loan helped her expand, and her personal journey is a "
+            "source of inspiration for other growers in the community today."
+        ),
+    }
+    records = [
+        {"id": "F001", "entity": "DTI business name registration", "aliases": [], "attribute": "fee",
+         "value": "PHP 500", "scope": "nationwide", "source_id": "K100", "checked": "2026-11-24"},
+        {"id": "F002", "entity": "DA loan story", "aliases": [], "attribute": "eligibility",
+         "value": "Farmers", "scope": "CAR", "source_id": "S900", "checked": "2026-11-24"},
+    ]
+
+    result = build_index.prepare_chunks([kept], [story])
+    problems = build_index.check_facts_against_index(result, records)
+
+    assert len(problems) == 1
+    assert "F002" in problems[0] and "S900" in problems[0]
+
+
+def test_a_short_passage_is_reported_but_still_indexed():
+    chunk = {
+        "id": "K058",
+        "section": "02.8",
+        "title": "02.8 Common questions: business permits",
+        "text": "**Can I apply online?** Yes, through eBPLS (ebpls.baguio.gov.ph). (Status: VERIFIED)",
+    }
+
+    result = build_index.prepare_chunks([chunk], [])
+
+    assert result["flagged_ids"] == ["K058"]
+    assert [document.metadata["id"] for document in result["documents"]] == ["K058"]
+
+
+def test_validation_tags_are_removed_from_the_stored_passage():
+    chunk = {
+        "id": "K058",
+        "section": "02.8",
+        "title": "02.8 Common questions: business permits",
+        "text": (
+            "**Can I apply online?** Yes, through eBPLS (ebpls.baguio.gov.ph). "
+            "(FOR VALIDATION: current features) Renewal runs every January at City Hall, "
+            "and the Business Permits and Licensing Office answers questions about it. "
+            "(Status: VERIFIED)"
+        ),
+    }
+
+    [document] = build_index.prepare_chunks([chunk], [])["documents"]
+
+    assert "FOR VALIDATION" not in document.page_content
+    assert "(Status:" not in document.page_content

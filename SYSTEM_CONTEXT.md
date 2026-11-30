@@ -323,13 +323,31 @@ A hand-checked chunk has this general structure:
 
 ### Status of a chunk
 
-The status is the content of the last `(Status: ...)` label in the passage. If no status label exists, the status is an empty string.
-
-The current implementation uses:
+The status is the content of the last `(Status: ...)` label in the passage. If no status label exists, the status is an empty string. `build_index.py` reads it from the raw passage before cleaning removes the label:
 
 ```python
-found = re.findall(r"\(Status: ([^)]*)\)", text)
-return found[-1] if found else ""
+found = re.findall(r"\(Status:\s*([^)]+)\)", text, re.IGNORECASE)
+return found[-1].strip() if found else ""
+```
+
+### Cleaning and leave-out rules at build time (#50)
+
+Passages are shown to users as written, so the index stores them already cleaned instead of cleaning them at question time. `clean.py` holds the one `clean_context()` used by both the build and `answer.py`; it strips `(Status: ...)` labels, `(VERIFIED)`-style validation tags, `see 01.4`-style cross-references, leading section numbers, lines that are only a cross-reference, and layout left by the extractor. `build_index.py` stores the cleaned text as the passage's `page_content`, with the title on the first line; status, section, URL and last-checked date stay in metadata.
+
+`prepare_chunks()` decides what is indexed:
+
+- **Flagged passages.** Passages under 120 characters after cleaning (`MIN_PASSAGE_LENGTH`) are reported by id so #51 can rewrite them. They are still indexed, because a short passage still answers a question. Only a passage that cleaning leaves empty is kept out.
+- **Stories are left out.** Extracted passages whose title matches `STORY_TITLE_RULES` (success story, "farmer thrives", "from X to Y", "keeping a legacy"), or whose text carries at least two of `STORY_TEXT_RULES` (`she/he/they says|shares|explains`, personal journey, source of inspiration, inspiring story), are not indexed. The count per agency is printed.
+- **Other-region passages are left out.** Extracted passages that name another region (`OTHER_REGION_RULES`: NCR, Region I–XIII, CALABARZON, BARMM and the rest) without mentioning CAR, Cordillera, Baguio or Benguet, and without nationwide wording, are not indexed when the text also reads as region-specific (a regional wage order, or an event held at another regional office). The count per agency is printed.
+- **Last-checked dates.** A `(checked <date>)` note in the passage becomes `last_checked` in metadata, for sources (#56) and for conflicts.
+- **Conflicting amounts are reported.** Passages from the same agency with very similar titles and text but different PHP amounts or percentages are listed with their ids, dates and values, for the team to resolve.
+
+Hand-checked and extracted passages are one knowledge base. Which passages may be shown is decided by these checks, not by whether a person or the crawler wrote the passage.
+
+The build ends with a line like:
+
+```
+Done. The collection has 1405 passages (306 hand-checked + 1099 extracted; 14 stories and 1 other-region passages left out, 9 passages flagged, 0 conflicts).
 ```
 
 ### Facts: `rag-service/data/facts.json`
@@ -357,7 +375,7 @@ Exact values (fees, requirements, offices) are stored as **facts**, not as answe
 
 `build_index.py` calls `facts.check_facts()` before it touches the index. The build stops, naming each bad fact, when:
 
-- a `source_id` is not in the knowledge base, or is on the leave-out list (#50; empty until #50 is merged)
+- a `source_id` is not in the knowledge base, or is on the leave-out list (#50: the stories, other-region and empty passages this build left out)
 - an `attribute` or `scope` is not in the lists above
 - `checked` is not a date
 - an `id` is repeated, or two facts share the same `entity` + `attribute` + `scope`
@@ -370,10 +388,11 @@ When the facts are valid, the build prints the count per attribute, for example 
 
 | File | Purpose |
 |---|---|
-| `build_index.py` | Loads hand-checked and extracted passages, creates LangChain documents, embeds them, and builds the Chroma collection. |
+| `build_index.py` | Loads hand-checked and extracted passages, cleans them, leaves out stories and other-region passages, reports flagged passages and conflicting amounts, checks `data/facts.json`, embeds what remains, and builds the Chroma collection. |
 | `retrieval.py` | Performs Chroma vector search and BM25 keyword search, ranks the results, and combines them using reciprocal rank fusion. |
 | `answer.py` | Public answer function. Calls retrieval, returns the first cleaned passage, sources, and answer kind. |
-| `generator.py` | Contains `clean_context()`, `OFF_TOPIC_REPLY`, and `NO_RESULTS_REPLY`. It does not generate answers using an LLM. |
+| `clean.py` | Contains `clean_context()`, the one place that strips team notes from a passage. Used by `build_index.py` and `answer.py`. |
+| `generator.py` | Contains `OFF_TOPIC_REPLY` and `NO_RESULTS_REPLY`. It does not generate answers using an LLM. |
 | `app.py` | Flask application, request validation, SQLite chat history, and HTTP routes. |
 | `ask.py` | Terminal interface for asking questions using `answer()`. |
 | `search.py` | Debugging utility for inspecting retrieval results. |
@@ -386,7 +405,8 @@ When the facts are valid, the build prints the count per attribute, for example 
 | `test_app.py` | Tests Flask application behavior. |
 | `test_evaluate_retrieval.py` | Tests the hit@1/hit@3 calculation. |
 | `test_facts.py` | Tests the fact checks on small fake data. |
-| `test_generator.py` | Tests `clean_context()`. |
+| `test_build_index.py` | Tests cleaning, the leave-out rules, flagged passages, last-checked dates, the fact checks and the conflict report. |
+| `test_clean.py` | Tests `clean_context()`. |
 | `test_retrieval.py` | Tests retrieval behavior. |
 | `test_scrape.py` | Tests scraping functions. |
 

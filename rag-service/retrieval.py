@@ -1,12 +1,8 @@
-
 import math
 import re
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
-
-from langchain_core.embeddings import Embeddings
-from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
 
 from langchain_core.documents import Document
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -28,63 +24,6 @@ RRF_K = 60
 MAX_DISTANCE = 1.4
 REGION_PHRASE = r"\s*\b(?:in|for|within)\s+(?:the\s+)?Baguio(?:\s+City)?\s*(?:and|,|&)\s*(?:the\s+)?(?:province\s+of\s+)?Benguet(?:\s+province)?\b"
 
-
-class MiniLMEmbeddings(Embeddings):
-    def __init__(self):
-        self.model = ONNXMiniLM_L6_V2()
-
-    def embed_documents(self, texts):
-        return [
-            embedding.tolist()
-            for embedding in self.model(texts)
-        ]
-
-    def embed_query(self, text):
-        return self.model.embed_query([text])[0].tolist()
-
-
-REGION_PHRASE = (
-    r"\s*\b(?:in|for|within)\s+(?:the\s+)?Baguio"
-    r"(?:\s+City)?\s*(?:and|,|&)\s*(?:the\s+)?"
-    r"(?:province\s+of\s+)?Benguet(?:\s+province)?\b"
-)
-
-# These resources are initialized only when search() is called.
-embeddings = None
-vector_store = None
-all_docs = []
-all_tokens = []
-
-
-def load_resources():
-    global embeddings, vector_store, all_docs, all_tokens
-
-    if vector_store is not None:
-        return
-
-    from langchain_core.documents import Document
-    from langchain_chroma import Chroma
-
-    embeddings = MiniLMEmbeddings()
-
-    vector_store = Chroma(
-        collection_name=COLLECTION,
-        embedding_function=embeddings,
-        persist_directory=str(DB_PATH),
-    )
-
-    stored = vector_store.get(include=["documents", "metadatas"])
-
-    all_docs = [
-        Document(page_content=text, metadata=metadata)
-        for text, metadata in zip(
-            stored["documents"],
-            stored["metadatas"],
-        )
-    ]
-
-    all_tokens = [tokenize(doc.page_content) for doc in all_docs]
-
 embeddings = HuggingFaceEmbeddings(model_name=EMBED_MODEL)
 vector_store = Chroma(
     collection_name=COLLECTION,
@@ -100,15 +39,7 @@ def tokenize(text):
 def keyword_scores(query, doc_tokens):
     query_tokens = set(tokenize(query))
     count = len(doc_tokens)
-
-    if count == 0:
-        return []
-
     average_length = sum(len(tokens) for tokens in doc_tokens) / count
-
-    if average_length == 0:
-        return [0.0] * count
-
     counters = [Counter(tokens) for tokens in doc_tokens]
     doc_freq = {word: sum(1 for c in counters if word in c) for word in query_tokens}
     scores = []

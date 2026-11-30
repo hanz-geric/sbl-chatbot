@@ -5,12 +5,11 @@ from collections import defaultdict
 from pathlib import Path
 
 from langchain_core.documents import Document
-from langchain_core.embeddings import Embeddings
+from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
-from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
-
 
 import facts
+from clean import clean_context
 
 BASE = Path(__file__).parent
 EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
@@ -18,19 +17,6 @@ DB_PATH = BASE / "chroma_db"
 COLLECTION = "knowledge_base"
 SCRAPED_PATH = BASE / "data" / "scraped_chunks.json"
 MIN_PASSAGE_LENGTH = 120
-
-class MiniLMEmbeddings(Embeddings):
-    def __init__(self):
-        self.model = ONNXMiniLM_L6_V2()
-
-    def embed_documents(self, texts):
-        return [
-            embedding.tolist()
-            for embedding in self.model(texts)
-        ]
-
-    def embed_query(self, text):
-        return self.model.embed_query([text])[0].tolist()
 
 
 STORY_TITLE_RULES = [
@@ -115,56 +101,6 @@ def get_last_checked(text):
     )
     return match.group(1).strip() if match else ""
 
-
-def clean_context(text):
-    text = str(text or "")
-
-fact_records = facts.load_facts()
-problems = facts.check_facts(fact_records, {c["id"] for c in chunks})
-if problems:
-    for problem in problems:
-        print(f"Bad fact: {problem}")
-    raise SystemExit(f"{len(problems)} problems in data/facts.json. Fix them and run the build again.")
-print(f"Loaded {len(fact_records)} facts: " + ", ".join(f"{attribute} {count}" for attribute, count in sorted(facts.count_by_attribute(fact_records).items())))
-
-documents = [
-    Document(
-        page_content=c["title"] + "\n" + c["text"],
-        metadata={"id": c["id"], "section": c["section"], "title": c["title"], "status": get_status(c["text"]), "url": c.get("url", "")},
-    )
-
-    text = re.sub(
-        r"(?m)^\s*\d{2}(?:\.\d+)*[A-Z]?\s+",
-        "",
-        text,
-    )
-
-    text = re.sub(
-        r"\s*see\s+\d{2}(?:\.\d+[A-Z]?)*"
-        r"(?:\s*(?:,|and)\s*\d{2}(?:\.\d+[A-Z]?)*)*\.?",
-        "",
-        text,
-        flags=re.IGNORECASE,
-    )
-
-    text = re.sub(
-        r"\(\s*see\s+[^)]*\)",
-        "",
-        text,
-        flags=re.IGNORECASE,
-    )
-
-    text = re.sub(
-        r"(?m)^\s*(?:[-=]{3,}|>{1,})\s*$",
-        "",
-        text,
-    )
-
-    text = re.sub(r"[ \t]+", " ", text)
-    text = re.sub(r"\n[ \t]+", "\n", text)
-    text = re.sub(r"\n{3,}", "\n\n", text)
-
-    return text.strip(" \t\r\n-:;|")
 
 
 def clean_title(title):
@@ -374,8 +310,12 @@ def prepare_chunks(hand_checked, scraped):
         cleaned_text = clean_context(raw_text)
         title = clean_title(chunk.get("title", ""))
 
+        # Short passages are reported for #51 to rewrite, but they still answer questions,
+        # so only the ones that cleaning leaves empty are kept out of the index.
         if len(cleaned_text) < MIN_PASSAGE_LENGTH:
             flagged_ids.append(chunk.get("id", ""))
+
+        if not cleaned_text.strip():
             continue
 
         if is_scraped and is_success_story(chunk):
@@ -443,6 +383,18 @@ def prepare_chunks(hand_checked, scraped):
     }
 
 
+def left_out_ids(result):
+    """Ids kept out of the index: stories, other-region passages and empty ones."""
+    return {chunk["id"] for chunk in result["excluded_stories"] + result["excluded_regions"]} | set(result["flagged_ids"])
+
+
+def check_facts_against_index(result, records):
+    """Check data/facts.json against what this build indexed (see #58)."""
+    indexed = {document.metadata["id"] for document in result["documents"]}
+    left_out = left_out_ids(result)
+    return facts.check_facts(records, indexed | left_out, left_out)
+
+
 def build_index():
     with open(
         BASE / "data" / "chunks.json",
@@ -463,6 +415,8 @@ def build_index():
 
     result = prepare_chunks(hand_checked, scraped)
     documents = result["documents"]
+    hand_checked_kept = sum(1 for document in documents if document.metadata["id"].startswith("K"))
+    extracted_kept = len(documents) - hand_checked_kept
 
     print(f"Retained passages: {len(documents)}")
     print(
@@ -479,6 +433,17 @@ def build_index():
         result["region_counts"],
     )
     print(f"Total conflicts detected: {len(result['conflicts'])}")
+
+    fact_records = facts.load_facts()
+    problems = check_facts_against_index(result, fact_records)
+    if problems:
+        for problem in problems:
+            print(f"Bad fact: {problem}")
+        raise SystemExit(f"{len(problems)} problems in data/facts.json. Fix them and run the build again.")
+    print(
+        f"Loaded {len(fact_records)} facts: "
+        + ", ".join(f"{attribute} {count}" for attribute, count in sorted(facts.count_by_attribute(fact_records).items()))
+    )
 
     for conflict in result["conflicts"]:
         print(
@@ -498,7 +463,7 @@ def build_index():
 
     shutil.rmtree(DB_PATH, ignore_errors=True)
 
-    embeddings =  MiniLMEmbeddings()
+    embeddings = HuggingFaceEmbeddings(model_name=EMBED_MODEL)
 
     vector_store = Chroma.from_documents(
         documents=documents,
@@ -511,9 +476,13 @@ def build_index():
         persist_directory=str(DB_PATH),
     )
 
+    stories = sum(result["story_counts"].values())
+    regions = sum(result["region_counts"].values())
     print(
-        "Done. The collection has "
-        f"{len(vector_store.get()['ids'])} passages."
+        f"Done. The collection has {len(vector_store.get()['ids'])} passages "
+        f"({hand_checked_kept} hand-checked + {extracted_kept} extracted; "
+        f"{stories} stories and {regions} other-region passages left out, "
+        f"{len(result['flagged_ids'])} passages flagged, {len(result['conflicts'])} conflicts)."
     )
 
 
