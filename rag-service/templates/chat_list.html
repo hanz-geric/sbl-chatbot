@@ -1,0 +1,8 @@
+{% for chat in chats %}
+    <div class="chat-item{% if chat.id == current_chat %} current{% endif %}" data-id="{{ chat.id }}">
+        <button type="button" class="chat-open" title="{{ chat.title }}">{{ chat.title }}</button>
+        <button type="button" class="chat-delete" aria-label="Delete chat">&times;</button>
+    </div>
+{% else %}
+    <p class="chat-empty">No chats yet.</p>
+{% endfor %}

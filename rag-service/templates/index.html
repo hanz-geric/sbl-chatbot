@@ -13,13 +13,101 @@
             line-height: 1.5;
             color: #1c2421;
         }
+        .layout{
+            display: flex;
+            gap: 16px;
+            max-width: 1040px;
+            height: calc(100vh - 48px);
+            margin: 24px auto;
+        }
+        .sidebar{
+            display: flex;
+            flex-direction: column;
+            flex: 0 0 260px;
+            padding: 12px;
+            box-sizing: border-box;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+        }
+        #newChatButton{
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 10px;
+            background: #1f6f50;
+            color: white;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        #newChatButton:hover{
+            background: #185a41;
+        }
+        #newChatButton:disabled{
+            background: #b8c4bf;
+            cursor: not-allowed;
+        }
+        #chatList{
+            flex: 1;
+            margin-top: 12px;
+            overflow-y: auto;
+        }
+        .chat-item{
+            display: flex;
+            align-items: center;
+            border-radius: 8px;
+        }
+        .chat-item:hover{
+            background: #f1f4f3;
+        }
+        .chat-item.current{
+            background: #e8f2ee;
+            font-weight: 600;
+        }
+        .chat-open{
+            flex: 1;
+            min-width: 0;
+            padding: 8px 10px;
+            border: none;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-size: 14px;
+            text-align: left;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+        }
+        .chat-delete{
+            padding: 4px 10px;
+            border: none;
+            background: transparent;
+            color: #6b7570;
+            font: inherit;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+        }
+        .chat-delete:hover{
+            color: #c0392b;
+        }
+        .chat-empty{
+            margin: 8px 10px;
+            font-size: 13px;
+            color: #6b7570;
+        }
+        #menuButton{
+            display: none;
+        }
         .card{
             display: flex;
             flex-direction: column;
-            max-width: 760px;
-            width: 100%;
-            height: calc(100vh - 48px);
-            margin: 24px auto;
+            flex: 1;
+            min-width: 0;
+            height: 100%;
             box-sizing: border-box;
             background: white;
             border-radius: 16px;
@@ -204,10 +292,31 @@
             75%{ content: "..."; }
         }
         @media (max-width: 600px){
-            .card{
+            .layout{
                 height: 100vh;
                 margin: 0;
+            }
+            .card{
                 border-radius: 0;
+            }
+            .sidebar{
+                position: fixed;
+                top: 0;
+                bottom: 0;
+                left: 0;
+                z-index: 10;
+                width: 80%;
+                max-width: 300px;
+                border-radius: 0;
+                transform: translateX(-100%);
+                transition: transform 0.2s;
+            }
+            .sidebar.open{
+                transform: translateX(0);
+            }
+            #menuButton{
+                display: block;
+                flex: 0 0 auto !important;
             }
             #chatbox, form{
                 padding-left: 12px;
@@ -229,6 +338,11 @@
     </style>
 </head>
 <body>
+    <div class="layout">
+    <aside class="sidebar" id="sidebar">
+        <button type="button" id="newChatButton">+ New chat</button>
+        <div id="chatList">{% include "chat_list.html" %}</div>
+    </aside>
     <div class="card">
         <header>
             <div class="header-row">
@@ -237,7 +351,7 @@
                     <p>Baguio City &amp; Benguet</p>
                 </div>
                 <div class="chat-actions">
-                    <button type="button" id="newChatButton">New chat</button>
+                    <button type="button" id="menuButton" aria-label="Chats">&#9776;</button>
                     <button type="button" id="deleteChatButton">Delete chat</button>
                 </div>
             </div>
@@ -251,6 +365,7 @@
         </form>
         <div id="message"></div>
         <footer>Answers come from official sources. Confirm with the office before you apply.</footer>
+    </div>
     </div>
 
     <script>
@@ -346,6 +461,9 @@
     const sendButton = askForm.querySelector('button');
     const newChatButton = document.getElementById('newChatButton');
     const deleteChatButton = document.getElementById('deleteChatButton');
+    const chatList = document.getElementById('chatList');
+    const sidebar = document.getElementById('sidebar');
+    const menuButton = document.getElementById('menuButton');
 
     function loadMessages(){
         fetch('/messages')
@@ -356,7 +474,49 @@
                 chatbox.scrollTop = chatbox.scrollHeight;
             })
             .catch(error => console.error(error));
+        loadChats();
     }
+
+    // The list is a fragment rendered by the server, so titles are escaped by Jinja
+    function loadChats(){
+        fetch('/chats')
+            .then(response => response.text())
+            .then(html => { chatList.innerHTML = html; })
+            .catch(error => console.error(error));
+    }
+
+    menuButton.addEventListener('click', function(){
+        sidebar.classList.toggle('open');
+    });
+
+    chatList.addEventListener('click', function(e){
+        const item = e.target.closest('.chat-item');
+        if (!item || sendButton.disabled) {
+            return;
+        }
+        const id = encodeURIComponent(item.dataset.id);
+        if (e.target.classList.contains('chat-delete')) {
+            if (!confirm("Delete this chat? This can't be undone.")) {
+                return;
+            }
+            fetch('/chats/' + id + '/delete', { method: 'post' })
+                .then(response => response.json())
+                .then(() => {
+                    document.getElementById('message').innerHTML = '';
+                    loadMessages();
+                })
+                .catch(error => console.error(error));
+        } else if (e.target.classList.contains('chat-open')) {
+            fetch('/chats/' + id + '/open', { method: 'post' })
+                .then(response => response.json())
+                .then(() => {
+                    document.getElementById('message').innerHTML = '';
+                    sidebar.classList.remove('open');
+                    loadMessages();
+                })
+                .catch(error => console.error(error));
+        }
+    });
 
     function escapeHtml(text){
         return text
@@ -374,6 +534,7 @@
             .then(() => {
                 setControlsDisabled(false);
                 document.getElementById('message').innerHTML = '';
+                sidebar.classList.remove('open');
                 loadMessages();
                 questionBox.focus();
             })

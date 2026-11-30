@@ -72,7 +72,7 @@ Browser  Displays answer, sources, and chat history
 ### Request flow
 
 1. The browser stores owner identity in cookie `sid` and the current conversation id in cookie `chat`.
-2. `POST /chats/new` creates a fresh conversation id; `POST /chats/delete` deletes only a conversation owned by the current `sid`.
+2. A sidebar lists this browser's conversations, newest first (`GET /chats` returns the rendered list, which `chat_list.html` escapes). `POST /chats/new` creates a fresh conversation id; `POST /chats/<id>/open` switches `chat` to a conversation owned by the current `sid` (404 otherwise); `POST /chats/<id>/delete` deletes one owned conversation and starts a new chat if it was the open one; `POST /chats/delete` deletes the open conversation (header button). Under 600px the sidebar slides over the chat from the ☰ button.
 3. The browser sends the question to `POST /ask`.
 4. `app.py` validates the input and creates the conversation row on the first question.
 5. `app.py` saves the user message under the current conversation id and calls `answer(question)`.
@@ -196,6 +196,7 @@ sbl-chatbot/
    ├─ test_scrape.py
    ├─ templates/
    │  ├─ index.html
+   │  ├─ chat_list.html
    │  └─ messages.html
    └─ evaluation_results.md
 ```
