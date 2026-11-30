@@ -129,7 +129,7 @@
   "id": "K184",
   "section": "01.3",
   "title": "01.3 SEC – Corporations and Partnerships > SEC registration fees for a stock corporation only (not partnerships)",
-  "text": "- **Filing fee:** 1/5 of 1% of the authorized capital stock, or of the subscription price of the subscribed capital stock, whichever is higher, but **not less than ₱2,000**.\n- **Legal research fee:** 1% of the filing fee, but not less than ₱10.\n- **Name verification/reservation:** ₱100 per allowed name for 30 days.\n- A new corporation must also get a **Stock and Transfer Book**, about ₱470 (including its registration).\n- **These fees are for stock corporations only.** Partnership and non-stock corporation fees are different; see the 01.3 passage on SEC fees for partnerships and non-stock corporations.\n- By-laws fees are added; use the SEC Registration Calculator (https://www.sec.gov.ph/online-services/registration-calculator/) for the approximate total.\nSource: https://www.sec.gov.ph/online-services/registration-calculator/ and https://www.sec.gov.ph/forms-and-fees/schedules-of-fees/ (checked November 23, 2026)\n(Status: VERIFIED)"
+  "text": "- **Filing fee:** 1/5 of 1% of the authorized capital stock, or of the subscription price of the subscribed capital stock, whichever is higher, but **not less than ₱2,000**.\n- **Legal research fee:** 1% of the filing fee, but not less than ₱10.\n- **Name verification/reservation:** ₱100 per allowed name for 30 days.\n- A new corporation must also get a **Stock and Transfer Book**, about ₱470 (including its registration).\n- **These fees are for stock corporations only.** Partnership and non-stock corporation fees are different: SEC charges ₱2,000 for the Articles of Partnership and ₱1,000 for the Articles of Incorporation of a non-stock corporation, plus ₱1,000 for by-laws.\n- By-laws fees are added; use the SEC Registration Calculator (https://www.sec.gov.ph/online-services/registration-calculator/) for the approximate total.\nSource: https://www.sec.gov.ph/online-services/registration-calculator/ and https://www.sec.gov.ph/forms-and-fees/schedules-of-fees/ (checked November 23, 2026)\n(Status: VERIFIED)"
  },
  {
   "id": "K378",
@@ -226,12 +226,6 @@
   "section": "01.5",
   "title": "01.5 Local Business Permits (overview only)",
   "text": "What the office told us:\n- After DTI registration, the entrepreneur proceeds to the city or municipal hall to get the Mayor's Permit.\n- Typical supporting requirements include a **barangay clearance**, a **fire safety inspection certificate from the Bureau of Fire Protection (BFP)**, a **sanitary permit**, and other requirements set by the LGU.\n- Home-based and online businesses still need a business permit. A separate commercial office is not necessarily required, but there should be an identifiable place where the business is conducted. Specific requirements depend on the LGU.\n- Fees and requirements differ between LGUs because each has its own revenue code (e.g., Baguio City vs. Tuba vs. La Trinidad), even for nearby places."
- },
- {
-  "id": "K016",
-  "section": "01.5",
-  "title": "01.5 Local Business Permits (overview only)",
-  "text": "(Status: INTERVIEW-DERIVED)\n- **Baguio City-specific procedures, requirements, renewal schedule, and eBPLS steps: see Section 02** (draft, FOR VALIDATION; the PLD interview did not push through, so validation relies on official city sources)."
  },
  {
   "id": "K017",
@@ -375,7 +369,7 @@
   "id": "K168",
   "section": "01.7",
   "title": "01.7 Sector-Specific Permits > FDA License to Operate: fees",
-  "text": "LTO fees for **food manufacturers and traders**, by capital (initial for 2 years / renewal for 5 years):\n| Capital | Initial | Renewal |\n|---|---|---|\n| ₱250,000 and below | ₱1,010 | ₱2,525 |\n| Over ₱250,000, below ₱500,000 | ₱1,515 | ₱3,788 |\n| ₱500,000, below ₱1 million | ₱2,020 | ₱5,050 |\n| Over ₱1 million, below ₱5 million | ₱4,040 | ₱10,100 |\n| ₱5 million, below ₱10 million | ₱6,060 | ₱15,150 |\nFood distributors (importer, exporter, wholesaler): ₱8,080 initial, ₱20,200 renewal. Larger manufacturers pay more; see the FDA FAQ.\n- Pay through Landbank, Bancnet, 7-Eleven, Bayad Center, or Landbank Link.BizPortal.\nSource: https://www.fda.gov.ph/faqs/ (checked November 23, 2026)\n(Status: VERIFIED)"
+  "text": "LTO fees for **food manufacturers and traders**, by capital (initial for 2 years / renewal for 5 years):\n| Capital | Initial | Renewal |\n|---|---|---|\n| ₱250,000 and below | ₱1,010 | ₱2,525 |\n| Over ₱250,000, below ₱500,000 | ₱1,515 | ₱3,788 |\n| ₱500,000, below ₱1 million | ₱2,020 | ₱5,050 |\n| Over ₱1 million, below ₱5 million | ₱4,040 | ₱10,100 |\n| ₱5 million, below ₱10 million | ₱6,060 | ₱15,150 |\nFood distributors (importer, exporter, wholesaler): ₱8,080 initial, ₱20,200 renewal. Larger manufacturers pay more.\n- Pay through Landbank, Bancnet, 7-Eleven, Bayad Center, or Landbank Link.BizPortal.\nSource: https://www.fda.gov.ph/faqs/ (checked November 23, 2026)\n(Status: VERIFIED)"
  },
  {
   "id": "K169",
@@ -441,7 +435,7 @@
   "id": "K033",
   "section": "01.9",
   "title": "01.9 Common Questions – Business Registration",
-  "text": "**Does DTI registration cover business taxes?**\nNo. Tax registration is done separately with the BIR. *(VERIFIED)*"
+  "text": "**Does DTI registration cover business taxes?**\nNo. DTI registration covers the business name, while tax registration is done separately with the Bureau of Internal Revenue (BIR). Register on or before the start of business.\nSource: https://orus.bir.gov.ph/home (checked November 23, 2026)\n(Status: VERIFIED)"
  },
  {
   "id": "K034",
@@ -484,12 +478,6 @@
   "section": "02.1A",
   "title": "02.1A Official eBPLS portal (checked November 17, 2026) [VERIFIED]",
   "text": "- **What you can do online:** apply for a new business permit (upload requirements, no first trip to the counter), download the renewal assessment, pay business tax, pay real property tax, pay other city fees, and check application status.\n- **No account or password:** you verify an email address with a one-time 6-digit code. Never share the code with anyone, including city staff.\n- **Uploads:** each requirement as a PDF of up to 5 MB (scans or clear phone photos saved as PDF are fine).\n- **Payment:** through LandBank Link.BizPortal (business tax, real property tax, other fees); GCash Bills Pay for other city fees only. Settlement can take up to 24 hours; a confirmation is emailed. Do not pay twice while waiting."
- },
- {
-  "id": "K041",
-  "section": "02.1A",
-  "title": "02.1A Official eBPLS portal (checked November 17, 2026) [VERIFIED]",
-  "text": "- **Help:** bizpass@baguio.gov.ph; City Hall, Baguio City."
  },
  {
   "id": "K042",
@@ -630,22 +618,10 @@
   "text": "**Is my DTI certificate enough?**\nNo. DTI registers your business name. You still need a business permit from the city and BIR registration. (VERIFIED)"
  },
  {
-  "id": "K058",
-  "section": "02.8",
-  "title": "02.8 Common questions – business permits",
-  "text": "**Can I apply online?**\nYes, through eBPLS (ebpls.baguio.gov.ph). (FOR VALIDATION: current features)"
- },
- {
   "id": "K059",
   "section": "02.8",
   "title": "02.8 Common questions – business permits",
   "text": "**When do I renew?**\nEvery year. The standard renewal period is January 1–20 (official eBPLS portal). The city sometimes extends or staggers it; in 2026 renewals were scheduled by surname from January to March. Check the current year's advisory. (VERIFIED for the standard period)"
- },
- {
-  "id": "K060",
-  "section": "02.8",
-  "title": "02.8 Common questions – business permits",
-  "text": "**What happens if I operate without a permit?**\nThe city can issue a closure order. (FOR VALIDATION)"
  },
  {
   "id": "K061",
@@ -783,7 +759,7 @@
   "id": "K074",
   "section": "03.5.3",
   "title": "03.5 DTI programs: overview > 03.5.3 OTOP Next Gen (One Town, One Product Next Generation)",
-  "text": "- The Cordillera received about ₱6.26 million for OTOP Next Gen in one year's budget (PNA).\n(Status: VERIFIED)"
+  "text": "The Cordillera received about ₱6.26 million for OTOP Next Gen in one year's budget.\nSource: Philippine News Agency (PNA)\n(Status: VERIFIED)"
  },
  {
   "id": "K075",
@@ -807,7 +783,7 @@
   "id": "K078",
   "section": "03.5.5",
   "title": "03.5 DTI programs: overview > 03.5.5 Youth Entrepreneurship Program (YEP)",
-  "text": "- In the Cordillera, DTI and CHED ran a YEP-based project (\"Project MARITES\") for young entrepreneurs (PIA CAR, 2024).\n(Status: VERIFIED)"
+  "text": "In the Cordillera, DTI and CHED ran the YEP-based project \"Project MARITES\" for young entrepreneurs.\nSource: PIA CAR (2024)\n(Status: VERIFIED)"
  },
  {
   "id": "K079",
@@ -969,7 +945,7 @@
   "id": "K175",
   "section": "04.7",
   "title": "04.7 DOST SETUP > Government help to buy equipment and upgrade technology for small businesses",
-  "text": "- DOST's **Small Enterprise Technology Upgrading Program (SETUP)** helps small businesses in Baguio City, Benguet, and the rest of the country buy equipment and improve products and productivity with technology: equipment and technology acquisition, training and consultancy, help meeting standards (testing and calibration), packaging and label design, shop-floor research, and IT solutions, funded through its Innovation-Enabling Fund (iFund).\n- Priority sectors: food processing; furniture; gifts, decor, and handicrafts; agriculture, aquaculture, and forestry; metals and engineering; ICT; health and wellness; halal; energy and environment; creative industries.\n- Process: a Technology Needs Assessment by the Provincial S&T Office, then help acquiring the technology. Eligibility, documents and refund terms: see the other 04.7 SETUP passages.\nSource: https://car.dost.gov.ph/technology-transfer-and-commercialization-innovation-system-support/ (checked November 23, 2026)\n(Status: VERIFIED)"
+  "text": "- DOST's **Small Enterprise Technology Upgrading Program (SETUP)** helps small businesses in Baguio City, Benguet, and the rest of the country buy equipment and improve products and productivity with technology: equipment and technology acquisition, training and consultancy, help meeting standards (testing and calibration), packaging and label design, shop-floor research, and IT solutions, funded through its Innovation-Enabling Fund (iFund).\n- Priority sectors: food processing; furniture; gifts, decor, and handicrafts; agriculture, aquaculture, and forestry; metals and engineering; ICT; health and wellness; halal; energy and environment; creative industries.\n- Funding is for MSMEs wholly owned by Filipino citizens. Apply by sending a letter of intent to the PSTO Baguio-Benguet for a Technology Needs Assessment, then submit SETUP Form 1.\n- Refunds start no later than 12 months after approved equipment is acquired and running, and continue for 3 to 5 years.\nSource: https://car.dost.gov.ph/technology-transfer-and-commercialization-innovation-system-support/ and https://dost.gov.ph/knowledge-resources/downloads/file/6188-administrative-order-no-02-revised-small-enterprise-technology-upgrading-program-setup-guidelines.html (checked November 24, 2026)\n(Status: VERIFIED)"
  },
  {
   "id": "K363",
@@ -1131,7 +1107,7 @@
   "id": "K109",
   "section": "06.3",
   "title": "06.3 Where to train in Baguio and Benguet",
-  "text": "- Many private schools in Baguio and Benguet also offer TESDA-registered programs; TESDA-CAR keeps a list.\n(Status: VERIFIED, FOR VALIDATION)"
+  "text": "Many private schools in Baguio and Benguet offer TESDA-registered programs. TESDA-CAR keeps the list. The TESDA Benguet Provincial Office is in Upper Wangal, La Trinidad, Benguet; (074) 619-7732; car.benguet@tesda.gov.ph.\nSource: https://car.tesda.gov.ph/tesdacar/contact/ (checked November 23, 2026)\n(Status: VERIFIED)"
  },
  {
   "id": "K158",
@@ -1230,12 +1206,6 @@
   "text": "- Apply at https://trustmark.dti.gov.ph with: DTI (or SEC/CDA) registration; BIR Certificate of Registration with the trade name; list of your selling platforms; one ID (from Jan 8, 2026: driver's license, PhilSys, passport, TIN ID, UMID or ACR); and your complaint-handling steps.\n- **Total DTI Trustmark cost:** micro business (assets up to ₱3M) **₱130** (DTI waives the application fee; ₱100 web administration fee + ₱30 documentary stamp); small business ₱630 in total; medium business ₱1,130 in total.\n- Processed in **7 working days**; valid **1 year**; renew 3 months to 30 days before expiry. Applies to online sellers in Baguio City and Benguet.\nSource: https://trustmark.dti.gov.ph/faqs (checked November 23, 2026)\n(Status: VERIFIED)"
  },
  {
-  "id": "K117",
-  "section": "07.5",
-  "title": "07.5 Selling online: the Internet Transactions Act (RA 11967)",
-  "text": "- Consumer-to-consumer selling is outside the law's stated coverage.\n(Status: VERIFIED, FOR VALIDATION)"
- },
- {
   "id": "K118",
   "section": "07.6",
   "title": "07.6 Growing the business",
@@ -1245,7 +1215,7 @@
   "id": "K119",
   "section": "08.1",
   "title": "08.1 Most frequently asked questions at DTI (reported by DTI Baguio–Benguet, Nov 12, 2026)",
-  "text": "1. How do I register my business? → See 01.2, 01.6, 01.8, and 02.\n2. Does DTI give capital? → No. See 04.1.\n3. Does DTI offer trainings, and are they free? → Yes, DTI trainings are free. See 03.2 and 06.1.\n4. How do I join a trade fair? → See 03.6.\n5. How do I apply for an SB Corp loan? → Online at app.sbcorp.ph (SBCorp Money app), or with help from a Negosyo Center. See 04.2.\n6. How do I apply for a trademark? → PENDING (trademarks are registered with the Intellectual Property Office of the Philippines, IPOPHL; sources not yet collected). DTI can assist."
+  "text": "Frequently asked questions at DTI:\n1. Register a sole proprietorship with DTI BNRS, register with BIR, and get the applicable LGU business permit.\n2. DTI does not give cash or start-up capital; it provides training, referrals and assistance.\n3. DTI trainings are free.\n4. Join trade fairs through DTI, which provides market access and assistance.\n5. Apply for an SB Corp loan online at app.sbcorp.ph or with help from a Negosyo Center.\n6. Register trademarks with the Intellectual Property Office of the Philippines (IPOPHL); DTI can assist.\n(Status: VERIFIED)"
  },
  {
   "id": "K120",
@@ -1311,7 +1281,7 @@
   "id": "K130",
   "section": "08.3",
   "title": "08.3 Topics not covered: refer to the office",
-  "text": "This knowledge base does **not** contain the items below. For each one, the chatbot should say it does not have the information, give **no amount or rate**, and refer the user to the listed office. Numbers found elsewhere in this knowledge base belong to other agencies or programs and must not be reused here."
+  "text": "This knowledge base does **not** contain the items below. For each one, ask the listed office: SEC for other corporate filings, the City Treasurer's Office or municipal BPLO for local permit fees, IPOPHL for intellectual property, FDA for CPR fees, SB Corp or DSWD or DOLE for livelihood approvals, and the relevant barangay hall or bank for information outside the knowledge base. Give no amount or rate that is not listed for the same item."
  },
  {
   "id": "K131",

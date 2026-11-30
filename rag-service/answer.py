@@ -1,4 +1,5 @@
-from generator import NO_RESULTS_REPLY, clean_context
+from clean import clean_context
+from generator import NO_RESULTS_REPLY
 from retrieval import search
 
 

@@ -54,7 +54,10 @@ def test_search_ignores_added_region_phrase():
 def test_search_keeps_document_list_for_ebpls_question():
     found = retrieval.search("What documents does the Baguio eBPLS portal ask for when applying for a new business permit?")
 
-    assert "K048" in [d.metadata["id"] for d in found]
+    # K042 is the portal's own list, "Documentary requirements for a new permit (as listed
+    # on the portal)". This asked for K048 before, which is rows 8 onwards of the separate
+    # 02.3 PLD table, so it answered about the portal only by accident.
+    assert "K042" in [d.metadata["id"] for d in found]
 
 
 def test_search_finds_baguio_mayors_permit_requirements_not_other_towns():
