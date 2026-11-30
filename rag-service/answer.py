@@ -1,7 +1,8 @@
 import re
 
 import facts
-from generator import OFF_TOPIC_REPLY, clean_context
+from clean import clean_context
+from generator import OFF_TOPIC_REPLY
 from retrieval import all_docs, search, search_with_distance
 
 # Answerable test-set questions fit at or below 1.29; the sixth held-out question
