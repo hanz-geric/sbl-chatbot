@@ -61,6 +61,10 @@ ATTRIBUTE_WORDS = {
     "how_to_apply": r"\bhow (?:do|can|should|to)\b.*\b(?:apply|register|get|start|file|enroll|avail)\b|\bhow to\b|\bapply\b|\bsteps?\b|\bprocedure\b",
 }
 MAIN_ATTRIBUTES = ["fee", "office", "requirements"]
+# answer.py answers penalty questions through answer_from_penalty_fact(), which checks that
+# the question names what the value is about. Answering them here too would drop that check
+# and label a business-tax surcharge as a permit's penalty, so this path leaves them alone.
+ATTRIBUTES_ELSEWHERE = ["penalty"]
 FRAMES = {
     "fee": "Fee for {entity}: {value}.",
     "office": "Office for {entity}: {value}.",
@@ -73,11 +77,24 @@ FRAMES = {
 }
 # Facts hold fees, offices and the like, not explanations, so these questions go to the passages.
 DESCRIPTIVE_WORDS = r"\bbenefits?\b|\badvantages?\b|\bwhat is\b|\bwhat are\b|\bexplain\b|\bdescribe\b|\bmeans?\b"
-# Where the question names no place: Baguio City first, then nationwide. A fact for another
-# town (La Trinidad) is never used for a question that doesn't name it.
+# A yes/no question needs a passage that says yes or no. "Do I need a business permit for an
+# online store?" matches the requirements words through "need", but a list of requirements
+# never answers it, and the knowledge base has a passage that does.
+YES_NO_OPENER = r"^(?:do|does|did|is|are|am|can|could|should|must|will|would|may|have|has)\b"
+# A fact answers a question about a place only when its scope covers that place. Baguio City
+# and La Trinidad are separate LGUs with their own fees and offices, and Benguet is a province
+# that contains La Trinidad but not Baguio City, so a sibling's fact is never used.
+SCOPES_FOR_PLACE = {
+    "Baguio City": ["Baguio City", "CAR", "nationwide"],
+    "La Trinidad": ["La Trinidad", "Benguet", "CAR", "nationwide"],
+    "Benguet": ["Benguet", "CAR", "nationwide"],
+    "CAR": ["CAR", "nationwide"],
+}
+# Where the question names no place, answer for Baguio City, the assistant's own city.
 FALLBACK_SCOPES = ["Baguio City", "nationwide", "CAR", "Benguet"]
 PLACE_WORDS = {"La Trinidad": "la trinidad", "Baguio City": "baguio", "Benguet": "benguet", "CAR": "cordillera"}
-LOCAL_SCOPES = ["La Trinidad", "Baguio City"]
+# Most specific first: "Baguio City and Benguet" is about Baguio City.
+PLACE_SPECIFICITY = ["La Trinidad", "Baguio City", "Benguet", "CAR"]
 
 
 def normalize(text):
@@ -122,7 +139,10 @@ def attributes_asked(question):
 
 def pick_fact(question, candidates):
     named = [scope for scope, word in PLACE_WORDS.items() if f" {word} " in f" {question} "]
-    for scope in named + FALLBACK_SCOPES:
+    # The most specific place named decides which scopes may answer; naming none means Baguio.
+    place = next((scope for scope in PLACE_SPECIFICITY if scope in named), None)
+    wanted = SCOPES_FOR_PLACE[place] if place else FALLBACK_SCOPES
+    for scope in wanted:
         for record in candidates:
             if record["scope"] == scope:
                 return record
@@ -143,7 +163,11 @@ def fact_answer(question, records=None, find_source=None):
     entities = entity_matches(asked, records)
     if not entities:
         return None
-    attributes = attributes_asked(asked)
+    attributes = [a for a in attributes_asked(asked) if a not in ATTRIBUTES_ELSEWHERE]
+    if not attributes and any(a in ATTRIBUTES_ELSEWHERE for a in attributes_asked(asked)):
+        return None
+    if re.match(YES_NO_OPENER, asked):
+        return None
     if not attributes and re.search(DESCRIPTIVE_WORDS, asked):
         return None
 
@@ -158,13 +182,13 @@ def fact_answer(question, records=None, find_source=None):
                 # One thing asked about isn't covered, so the passages answer the whole question.
                 return None
             used.append(record)
-    mentioned = {scope for scope in LOCAL_SCOPES if f" {PLACE_WORDS[scope]} " in f" {asked} "}
-    if any(record["scope"] in LOCAL_SCOPES and mentioned and record["scope"] not in mentioned for record in used):
-        return None
 
     sources = []
     for record in used:
         source = find_source(record["source_id"])
+        if source is None:
+            # This index does not have the fact's passage, so the passages answer instead.
+            return None
         known = next((s for s in sources if s["title"] == source["title"]), None)
         if known is None:
             sources.append({**source, "checked": record["checked"]})

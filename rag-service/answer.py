@@ -98,23 +98,22 @@ def answer_from_penalty_fact(question):
         if scope and f" {scope} " not in f" {normalized_question} ":
             continue
 
-        source = next(
-            (doc for doc in all_docs if doc.metadata["id"] == fact["source_id"]),
-            None,
-        )
+        source = find_source(fact["source_id"])
         if source is None:
-            raise ValueError(
-                f"Fact {fact['id']} references missing source {fact['source_id']}"
-            )
-        return fact["value"], unique_sources([source]), "answer"
+            return None
+        return fact["value"], [source], "answer"
     return None
 
 
 def find_source(source_id):
+    """The fact's source passage, or None when this index does not have it.
+
+    build_index.py refuses to build when a fact cites a passage that is not indexed, so a miss
+    here means the index was never built or is out of date. The passages answer instead; /ask
+    has no error handling, so raising would show the user a 500.
+    """
     source = next((doc for doc in all_docs if doc.metadata["id"] == source_id), None)
-    if source is None:
-        raise ValueError(f"Fact references missing source {source_id}")
-    return unique_sources([source])[0]
+    return unique_sources([source])[0] if source is not None else None
 
 
 def is_off_topic(question, best_distance):

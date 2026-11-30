@@ -200,3 +200,48 @@ def test_no_matching_entity_or_attribute_returns_none():
 def test_a_descriptive_question_without_an_attribute_goes_to_the_passages():
     assert ask("What is DTI business name registration and what are its benefits?", [fact()]) is None
     assert ask("Explain DTI business name registration", [fact()]) is None
+
+
+def test_a_question_about_another_lgu_never_uses_a_baguio_fact():
+    baguio = fact(**PERMIT, attribute="office", value="Baguio City Hall")
+
+    # Baguio City and Benguet are separate LGUs, so a Baguio fact cannot answer for Benguet.
+    assert ask("Where is the business permit office in Benguet?", [baguio]) is None
+    assert ask("Where is the business permit office in the Cordillera?", [baguio]) is None
+
+
+def test_a_wider_scope_still_answers_a_question_about_a_place_inside_it():
+    car = fact(**{**PERMIT, "scope": "CAR"}, attribute="office", value="DOST CAR regional office")
+    benguet = fact(**{**PERMIT, "id": "F012", "scope": "Benguet", "source_id": "K060"}, attribute="office", value="Benguet Provincial Capitol")
+
+    assert ask("Where is the business permit office in Baguio?", [car])[0].endswith("DOST CAR regional office.")
+    # La Trinidad sits inside Benguet, so a province-wide fact applies to it.
+    assert ask("Where is the business permit office in La Trinidad?", [benguet])[0].endswith("Benguet Provincial Capitol.")
+    # The narrower town fact is preferred when both exist.
+    trinidad = fact(**{**PERMIT, "id": "F013", "scope": "La Trinidad", "source_id": "K060"}, attribute="office", value="La Trinidad Municipal Hall")
+    assert ask("Where is the business permit office in La Trinidad?", [benguet, trinidad])[0].endswith("La Trinidad Municipal Hall.")
+
+
+def test_a_yes_no_question_goes_to_the_passages():
+    requirements = fact(**{**PERMIT, "source_id": "K046"}, attribute="requirements", value=["Barangay clearance"])
+
+    # "need" is a requirements word, but a yes/no question needs a passage that says yes or no;
+    # a list of requirements never answers it.
+    assert ask("Do I need a business permit for an online store?", [requirements]) is None
+    assert ask("Do I need a business permit to sell food at home?", [requirements]) is None
+
+
+def test_a_requirements_question_is_still_answered():
+    requirements = fact(**{**PERMIT, "source_id": "K046"}, attribute="requirements", value=["Barangay clearance"])
+
+    assert ask("What do I need for a business permit?", [requirements])[0].startswith("Requirements for Mayor's Permit:")
+
+
+def test_a_penalty_question_is_left_to_the_guarded_penalty_path():
+    # answer_from_penalty_fact() checks that the question names what the value is about, so a
+    # business-tax surcharge is not offered as a permit's penalty. This path has no such check.
+    penalty = fact(**{**PERMIT, "source_id": "K045"}, attribute="penalty",
+                   value="Late business tax payment can incur a surcharge of up to 25% plus 2% interest per month")
+
+    assert ask("What is the penalty for a late Mayor's Permit renewal?", [penalty]) is None
+    assert ask("What is the surcharge for a late business permit?", [penalty]) is None

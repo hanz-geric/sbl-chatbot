@@ -328,3 +328,35 @@ def test_an_off_topic_question_never_gets_a_fact_answer(monkeypatch, facts_on):
     assert kind == "off_topic"
     assert text == answer_module.OFF_TOPIC_REPLY
     assert sources == []
+
+
+def test_a_fact_whose_source_is_not_in_the_index_falls_back_to_the_passage(monkeypatch, facts_on):
+    # A fresh clone has no chroma_db, so all_docs is empty until build_index.py runs. The facts
+    # path must not raise there: /ask has no error handling and the user would get a 500.
+    monkeypatch.setattr(answer_module, "all_docs", [])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record()])
+    monkeypatch.setattr(answer_module, "search_with_distance",
+                        lambda question: [(passage("K013", "01.3 Renewal", "Register again every five years."), 0.6)])
+
+    text, sources, kind = answer("How much is DTI business name registration?")
+
+    assert kind == "answer"
+    assert text == "Renewal\nRegister again every five years."
+
+
+def test_the_real_facts_do_not_take_over_a_yes_no_question(monkeypatch, facts_on):
+    # The other tests in this file stub the facts path out, so nothing here exercised answer()
+    # against the real data/facts.json. This question is answered by a passage, and the facts
+    # must not preempt it with a list of requirements (#60 review).
+    import facts as facts_module
+
+    online = passage("K058", "02.8 Common questions - business permits",
+                     "**I only sell online from home. Do I still need a business permit in Baguio?**\nYes.")
+    monkeypatch.setattr(answer_module, "all_docs", [online])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", facts_module.load_facts())
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(online, 0.6)])
+
+    text, _, kind = answer("Do I need a business permit for an online store?")
+
+    assert kind == "answer"
+    assert "I only sell online from home" in text
