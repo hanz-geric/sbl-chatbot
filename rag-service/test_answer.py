@@ -8,6 +8,7 @@ import pytest
 stub = ModuleType("retrieval")
 stub.search = lambda query: []
 stub.search_with_distance = lambda query: []
+stub.all_docs = []
 sys.modules["retrieval"] = stub
 
 import answer as answer_module
@@ -33,6 +34,82 @@ def test_nothing_found_gives_no_match_without_sources(found):
 
     assert kind == "no_match"
     assert "DTI, DOLE or DSWD Cordillera (CAR)" in text
+    assert sources == []
+
+
+def test_baguio_business_tax_penalty_uses_the_matching_fact_and_source(monkeypatch):
+    source = passage(
+        "K044",
+        "02.1A Official eBPLS portal (checked November 17, 2026) [VERIFIED]",
+        "Late business tax payments incur a surcharge.",
+    )
+    source.metadata["status"] = ""
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+
+    text, sources, kind = answer(
+        "What is the penalty for paying business tax late in Baguio?"
+    )
+
+    assert kind == "answer"
+    assert text == "Late business tax payment can incur a surcharge of up to 25% plus 2% interest per month."
+    assert sources == [
+        {
+            "title": "02.1A Official eBPLS portal (checked November 17, 2026) [VERIFIED]",
+            "status": "",
+            "url": "",
+        }
+    ]
+
+
+def test_baguio_penalty_fact_requires_the_local_scope(monkeypatch):
+    source = passage(
+        "K044",
+        "02.1A Official eBPLS portal",
+        "Late business tax payments incur a surcharge.",
+    )
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+
+    text, sources, kind = answer(
+        "What is the penalty for paying business tax late?"
+    )
+
+    assert kind == "no_match"
+    assert sources == []
+
+
+def test_business_tax_fact_does_not_match_late_permit_renewal(monkeypatch):
+    source = passage(
+        "K044",
+        "02.1A Official eBPLS portal",
+        "Late business tax payments incur a surcharge.",
+    )
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+
+    text, sources, kind = answer(
+        "What is the penalty for late business permit renewal in Baguio?"
+    )
+
+    assert kind == "no_match"
+    assert sources == []
+
+
+def test_bmbe_question_still_declines_at_the_answer_cutoff(monkeypatch):
+    doc = passage(
+        "K090",
+        "04.2 Barangay Micro Business Enterprise (BMBE)",
+        "A BMBE is a barangay micro business enterprise.",
+    )
+    doc.metadata["section"] = "04.2"
+    monkeypatch.setattr(
+        answer_module,
+        "search_with_distance",
+        lambda question: [(doc, 1.3729)],
+    )
+
+    text, sources, kind = answer("What is a BMBE and what are its benefits?")
+
+    assert kind == "no_match"
+    assert "SB Corporation" in text
     assert sources == []
 
 

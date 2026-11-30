@@ -1,7 +1,8 @@
 import re
 
+import facts
 from generator import OFF_TOPIC_REPLY, clean_context
-from retrieval import search, search_with_distance
+from retrieval import all_docs, search, search_with_distance
 
 # Answerable test-set questions fit at or below 1.29; the sixth held-out question
 # (T36) is 1.287. Checked against docs/testset.json on 2026-11-30.
@@ -37,6 +38,10 @@ VAGUE_FOLLOW_UPS = {
 }
 
 
+FACT_RECORDS = facts.load_facts()
+PENALTY_TERMS = re.compile(r"\b(?:penalt(?:y|ies)|late|surcharge|interest)\b")
+
+
 def is_vague_follow_up(question):
     text = re.sub(r"[^a-z0-9]+", " ", question.lower()).strip()
     if text in VAGUE_FOLLOW_UPS:
@@ -44,6 +49,49 @@ def is_vague_follow_up(question):
     if re.search(r"^when will i receive (?:a |the )?(?:notice|result|answer|approval|decision)$", text):
         return True
     return bool(re.fullmatch(r"(?:so )?how (?:long|soon)(?: does it take| will i wait)?", text))
+
+
+def answer_from_penalty_fact(question):
+    normalized_question = re.sub(r"[^a-z0-9]+", " ", question.lower()).strip()
+    if not PENALTY_TERMS.search(normalized_question):
+        return None
+
+    for fact in FACT_RECORDS:
+        if fact["attribute"] != "penalty":
+            continue
+        aliases = [
+            re.sub(r"[^a-z0-9]+", " ", alias.lower()).strip()
+            for alias in fact.get("aliases", [])
+        ]
+        normalized_value = re.sub(r"[^a-z0-9]+", " ", fact["value"].lower()).strip()
+        matches_alias = any(
+            f" {alias} " in f" {normalized_question} " for alias in aliases
+        )
+        matches_business_tax = (
+            " business tax " in f" {normalized_value} "
+            and " business tax " in f" {normalized_question} "
+        )
+        if " business tax " in f" {normalized_value} " and not matches_business_tax:
+            continue
+        if not matches_alias and not matches_business_tax:
+            continue
+
+        scope = ""
+        if fact["scope"].lower() != "nationwide":
+            scope = re.sub(r"\b(?:city|province)\b", "", fact["scope"].lower()).strip()
+        if scope and f" {scope} " not in f" {normalized_question} ":
+            continue
+
+        source = next(
+            (doc for doc in all_docs if doc.metadata["id"] == fact["source_id"]),
+            None,
+        )
+        if source is None:
+            raise ValueError(
+                f"Fact {fact['id']} references missing source {fact['source_id']}"
+            )
+        return fact["value"], unique_sources([source]), "answer"
+    return None
 
 
 def is_off_topic(question, best_distance):
@@ -105,6 +153,9 @@ def answer(question):
     Returns (text, sources, kind), where kind is "answer" or "no_match". The answer is the
     best passage as written: there is no model (see issue #48).
     """
+    fact_answer = answer_from_penalty_fact(question)
+    if fact_answer:
+        return fact_answer
     if is_vague_follow_up(question):
         return no_match_for(None), [], "no_match"
 
