@@ -26,6 +26,21 @@ OFF_TOPIC_KEYWORDS = [
     r"\bfootball\b",
 ]
 
+BUSINESS_WORDS = re.compile(
+    r"\bweather[- ]proof\b|\bpackaging\b|\bbusiness\b|\blivelihood\b"
+    r"|\bpermits?\b|\blicen[sc]e\b|\bregist(?:er|ration)\b|\brequirements?\b|\bfees?\b",
+    re.IGNORECASE,
+)
+
+ALWAYS_OFF_TOPIC = [
+    re.compile(r"\btourist\s*spots?\b", re.IGNORECASE),
+    re.compile(r"\bplaces?\s+to\s+visit\b", re.IGNORECASE),
+    re.compile(r"\bcapital\s+of\b", re.IGNORECASE),
+    re.compile(r"\bNBA\b", re.IGNORECASE),
+    re.compile(r"\bfootball\b", re.IGNORECASE),
+    re.compile(r"\bjoke\b", re.IGNORECASE),
+]
+
 VAGUE_FOLLOW_UPS = {
     "how long",
     "how long does it take",
@@ -96,10 +111,17 @@ def answer_from_penalty_fact(question):
 
 
 def is_off_topic(question, best_distance):
-    if best_distance is not None and best_distance <= OFF_TOPIC_DISTANCE:
-        return False
     text = question.lower()
-    if re.search(r"\bweather[- ]proof\b|\bpackaging\b|\bbusiness\b|\blivelihood\b", text):
+    # Wording about doing business keeps a question on topic even when it also carries an
+    # off-topic word, as in "What permits do tourist spots need?".
+    if BUSINESS_WORDS.search(text):
+        return False
+    # These ask about something else however close a passage looks. The knowledge base
+    # covers tourism businesses, so "tourist spots in Baguio" matches a permit passage at
+    # 0.63 on the index from #50 and #51, well inside OFF_TOPIC_DISTANCE.
+    if any(rule.search(text) for rule in ALWAYS_OFF_TOPIC):
+        return True
+    if best_distance is not None and best_distance <= OFF_TOPIC_DISTANCE:
         return False
     return any(re.search(rule, text, flags=re.I) for rule in OFF_TOPIC_KEYWORDS)
 

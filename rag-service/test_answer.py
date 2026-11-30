@@ -237,3 +237,35 @@ def test_vague_follow_up_does_not_retrieve_an_unrelated_passage(question, monkey
     assert kind == "no_match"
     assert "DTI, DOLE or DSWD Cordillera (CAR)" in text
     assert sources == []
+
+
+def test_tourist_spots_question_is_off_topic_even_with_a_close_passage(monkeypatch):
+    # On the real index this question matches the eBPLS "Where to apply" passage at 0.63,
+    # so the distance alone cannot decide it (#53, with the index from #50 and #51).
+    doc = passage("K045", "Where to apply", "Apply online through eBPLS at ebpls.baguio.gov.ph.")
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 0.63)])
+
+    for question in ["tourist spots in Baguio", "places to visit in Baguio"]:
+        text, sources, kind = answer(question)
+
+        assert kind == "off_topic", question
+        assert text == answer_module.OFF_TOPIC_REPLY
+        assert sources == []
+
+
+def test_a_permit_question_that_mentions_tourist_spots_is_still_answered(monkeypatch):
+    doc = passage("K047", "Documentary requirements", "A new business permit needs a barangay clearance.")
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 0.70)])
+
+    _, _, kind = answer("What permits do tourist spots need?")
+
+    assert kind == "answer"
+
+
+def test_a_question_about_cooking_food_to_sell_is_still_answered(monkeypatch):
+    doc = passage("K300", "Food businesses", "A food business needs an FDA licence to operate.")
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 0.80)])
+
+    _, _, kind = answer("Do I need a permit to cook and sell food at home?")
+
+    assert kind == "answer"

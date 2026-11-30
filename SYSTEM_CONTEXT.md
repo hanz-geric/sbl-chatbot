@@ -441,7 +441,7 @@ The retrieval process:
 
 The phrase identifying Baguio City and Benguet is normalized before retrieval because the knowledge base already focuses on that region.
 
-If no vector result is within `MAX_DISTANCE`, retrieval returns an empty list, so greetings, thanks, small talk and gibberish get `NO_RESULTS_REPLY` without sources (issue #42). Every test-set question has a passage closer than 1.29, and those messages are all further than 1.52 (checked November 24, 2026). Re-check after big knowledge base changes or a new embedding model. Some off-topic questions (cooking, tourist spots) still fall inside the cutoff; #53 handles them.
+If no vector result is within `MAX_DISTANCE`, retrieval returns an empty list, so greetings, thanks, small talk and gibberish get `NO_RESULTS_REPLY` without sources (issue #42). Every test-set question has a passage closer than 1.29, and those messages are all further than 1.52 (checked November 24, 2026). Re-check after big knowledge base changes or a new embedding model. Off-topic questions that fall inside the cutoff are handled by the topic checks in `answer.py` (#53), not by distance.
 
 ### Answer function
 
@@ -467,7 +467,7 @@ When a scoped penalty fact matches its subject or alias and the question's locat
 
 When no sufficiently relevant passage is found, the function returns a no-match reply that names the relevant office or the default DTI/DOLE/DSWD Cordillera offices, an empty sources list, and `no_match`.
 
-`ANSWER_DISTANCE = 1.29` is the answer cutoff. It was checked against `docs/testset.json` on 2026-11-30: 49 of 50 hybrid answer questions were inside the value; T36 was outside at 1.3729 (its vector result was 1.2871). Short keyword checks for clearly unrelated topics run only when the best distance is above `OFF_TOPIC_DISTANCE = 1.0`, so weather-proof packaging questions are not classified as off-topic.
+`ANSWER_DISTANCE = 1.29` is the answer cutoff. It was checked against `docs/testset.json` on 2026-11-30: 49 of 50 hybrid answer questions were inside the value; T36 was outside at 1.3729 (its vector result was 1.2871). Topic checks run in this order, because distance alone cannot decide: a question carrying business wording (`BUSINESS_WORDS`: business, livelihood, permit, licence, registration, requirements, fees, packaging, weather-proof) is never off-topic, so "What permits do tourist spots need?" is answered; a question matching `ALWAYS_OFF_TOPIC` (tourist spots, places to visit, capital of, NBA, football, joke) is off-topic however close the best passage is, because the knowledge base covers tourism businesses and "tourist spots in Baguio" matches a permit passage at 0.63; otherwise the shorter `OFF_TOPIC_KEYWORDS` list (weather, recipe, cook, sports, country) applies only when the best distance is above `OFF_TOPIC_DISTANCE = 1.0`, so a question about cooking food to sell is still answered.
 Very short context-dependent follow-ups such as "how long," "when," "tell me," "so when," and "when will I receive notice" return `no_match` instead of borrowing an unrelated passage. They require conversation-context handling that is outside the current issue.
 
 ### Source format
@@ -661,7 +661,7 @@ None of the 10 decline questions is declined. Re-run it after any change to retr
 - The embedding model and Chroma index require local disk space.
 - Starting the app takes several seconds because `retrieval.py` loads the embedding model and the index on import.
 - Passages written as Markdown tables (e.g. the DTI fee table) show as raw `|` text; `format_answer` only handles bold and bullets.
-- Some off-topic questions (cooking, tourist spots) still get a business passage; #53 adds the answer cutoff.
+- Off-topic questions are declined by the topic checks in `answer.py` (#53), since many fall inside `MAX_DISTANCE`.
 - The application runs locally and does not provide live updates from government websites.
 - The knowledge base must be updated and re-indexed when new information is added.
 
