@@ -9,7 +9,11 @@ def clean_context(text):
     text = str(text or "")
     text = re.sub(r"\n?\(Status:[^)]*\)", "", text, flags=re.I)
     text = re.sub(r"\n?Source: sections [^\n]*of this knowledge base[^\n]*", "", text)
-    text = re.sub(r"(?m)^\s*\d\d(?:\.\d+[A-Z]?)*\s+", "", text)
+    # The title's own section number, on the first line only.
+    text = re.sub(r"^\d\d(?:\.\d+[A-Z]?)?\s+", "", text)
+    # On later lines a bare two-digit number is content ("60 : 40", "31 December"),
+    # so a section number there must carry a dot segment.
+    text = re.sub(r"(?m)^\s*\d\d(?:\.\d+[A-Z]?)+\s+", "", text)
     text = re.sub(r"\*?\((?:VERIFIED|FOR VALIDATION|INTERVIEW-DERIVED|UNVERIFIED|PENDING|GENERAL GUIDANCE)[^)]*\)\*?", "", text)
     # The same labels also appear without brackets, and inside a longer note to the team.
     text = re.sub(r"\s*\((?:[^()]*?)(?:VERIFIED|FOR VALIDATION|INTERVIEW-DERIVED|UNVERIFIED|PENDING|GENERAL GUIDANCE)[^()]*\)", "", text)
@@ -24,4 +28,6 @@ def clean_context(text):
     text = re.sub(r"[ \t]{2,}", " ", text)
     text = re.sub(r"[ \t]+([;,.])", r"\1", text)
     text = re.sub(r"[ \t]+\n", "\n", text)
-    return re.sub(r"\n{3,}", "\n\n", text).strip(" \t\r\n-:;|")
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    # Leftover punctuation at the end, but never a list marker that starts the passage.
+    return re.sub(r"[\s\-:;|]+$", "", text).strip()

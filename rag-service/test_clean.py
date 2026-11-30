@@ -39,3 +39,18 @@ def test_a_bare_status_label_without_brackets_is_removed():
 def test_a_bracketed_team_note_around_a_validation_label_is_removed():
     assert clean_context("Baguio steps are in Section 02 (draft, FOR VALIDATION; the interview did not push through).") == \
         "Baguio steps are in Section 02."
+
+
+def test_a_number_that_is_not_a_section_reference_is_kept():
+    assert clean_context("Sharing ratio\n60 : 40\nSmall enterprises") == "Sharing ratio\n60 : 40\nSmall enterprises"
+    assert clean_context("Deadline\n31 December of the same year") == "Deadline\n31 December of the same year"
+
+
+def test_a_section_number_on_a_later_line_is_still_removed():
+    assert clean_context("Requirements\n02.3 Documentary requirements for a permit") == \
+        "Requirements\nDocumentary requirements for a permit"
+
+
+def test_a_leading_list_marker_is_kept():
+    assert clean_context("- **Display the certificate** at the place of business.\n- Issue invoices.") == \
+        "- **Display the certificate** at the place of business.\n- Issue invoices."
