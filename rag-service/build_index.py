@@ -1,7 +1,7 @@
 import json
 import re
 import shutil
-from difflib import SequenceMatcher
+from collections import defaultdict
 from pathlib import Path
 
 from langchain_core.documents import Document
@@ -9,190 +9,507 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
 
 import facts
-from generator import clean_context
+from clean import clean_context
 
 BASE = Path(__file__).parent
 EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 DB_PATH = BASE / "chroma_db"
 COLLECTION = "knowledge_base"
 SCRAPED_PATH = BASE / "data" / "scraped_chunks.json"
-LEFT_OUT_IDS = set()
-STORY_RULES = [
-    r"\bsuccess\s+story\b",
-    r"\bthrives\b",
-    r"\binspires\b",
-    r"\bsays?[:,]",
-    r"\bshares?\b",
-    r"\bpress\s+release\b",
-    r"\badvisory\b",
-    r"\bannouncement\b",
-    r"\bcustomer\s+relations\s+management\s+unit\b",
-    r"\btemporarily\s+unavailable\b",
+MIN_PASSAGE_LENGTH = 120
+
+
+STORY_TITLE_RULES = [
+    re.compile(r"\bsuccess stor(?:y|ies)\b", re.IGNORECASE),
+    re.compile(r"\bpersonal stor(?:y|ies)\b", re.IGNORECASE),
+    re.compile(r"\bfarmer\b.*\bthrives?\b", re.IGNORECASE),
+    re.compile(r"\bfrom .{3,60} to .{3,60}\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:livestock raiser|farmer)\b.*"
+        r"\bbuilds?\b.*\bbrighter tomorrow\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bkeeping .{3,80}\blegacy\b", re.IGNORECASE),
 ]
-OTHER_REGIONS = [
-    "ncr", "national capital region", "region i", "region ii", "region iii",
-    "region iv", "region v", "region vi", "region vii", "region viii",
-    "region ix", "region x", "region xi", "region xii", "region xiii",
-    "calabarzon", "mimaropa", "caraga", "barmm", "bangsamoro",
+
+STORY_TEXT_RULES = [
+    re.compile(
+        r"\b(?:she|he|they)\s+(?:says|shares|explains)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bpersonal journey\b", re.IGNORECASE),
+    re.compile(r"\bsource of inspiration\b", re.IGNORECASE),
+    re.compile(
+        r"\binspiring?\s+(?:story|journey)\b",
+        re.IGNORECASE,
+    ),
 ]
-LOCAL_MARKERS = ["car", "cordillera", "baguio", "benguet", "nationwide", "philippines"]
+
+
+# An agency notice that a service is briefly unavailable answers no question and goes stale
+# (#51). The title alone is not enough: TESDA posts course requirements under "ANNOUNCEMENT".
+NOTICE_TITLE_RULES = [
+    re.compile(r"^\s*(?:ADVISORY|ANNOUNCEMENT|NOTICE)\b[:\s]", re.IGNORECASE),
+]
+
+NOTICE_TEXT_RULES = [
+    re.compile(r"\btemporarily\s+unavailable\b", re.IGNORECASE),
+    re.compile(r"\bwill\s+be\s+unavailable\b", re.IGNORECASE),
+    re.compile(r"\bno\s+transactions\s+will\b", re.IGNORECASE),
+    re.compile(r"\b(?:office|branch|unit)\s+(?:will\s+be\s+)?closed\b", re.IGNORECASE),
+    re.compile(r"\bsuspension\s+of\s+(?:services|operations)\b", re.IGNORECASE),
+]
+
+
+CAR_RULES = [
+    re.compile(r"\bCAR\b"),
+    re.compile(r"\bCordillera\b", re.IGNORECASE),
+    re.compile(r"\bBaguio\b", re.IGNORECASE),
+    re.compile(r"\bBenguet\b", re.IGNORECASE),
+]
+
+
+OTHER_REGION_RULES = [
+    re.compile(r"\bNCR\b", re.IGNORECASE),
+    re.compile(r"\bNational Capital Region\b", re.IGNORECASE),
+    re.compile(r"\bMetro Manila\b", re.IGNORECASE),
+    re.compile(
+        r"\bRegion\s+(?:I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII|XIII)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bRegion\s+IV-A\b", re.IGNORECASE),
+    re.compile(r"\bRegion\s+IV-B\b", re.IGNORECASE),
+    re.compile(r"\bCALABARZON\b", re.IGNORECASE),
+    re.compile(r"\bMIMAROPA\b", re.IGNORECASE),
+    re.compile(r"\bBARMM\b", re.IGNORECASE),
+    re.compile(r"\bBangsamoro\b", re.IGNORECASE),
+    re.compile(r"\bCentral Luzon\b", re.IGNORECASE),
+    re.compile(r"\bWestern Visayas\b", re.IGNORECASE),
+    re.compile(r"\bEastern Visayas\b", re.IGNORECASE),
+    re.compile(r"\bCentral Visayas\b", re.IGNORECASE),
+    re.compile(r"\bDavao Region\b", re.IGNORECASE),
+    re.compile(r"\bSOCCSKSARGEN\b", re.IGNORECASE),
+    re.compile(r"\bZamboanga Peninsula\b", re.IGNORECASE),
+    re.compile(r"\bCaraga\b", re.IGNORECASE),
+    re.compile(r"\bIlocos Region\b", re.IGNORECASE),
+    re.compile(r"\bCagayan Valley\b", re.IGNORECASE),
+    re.compile(r"\bBicol Region\b", re.IGNORECASE),
+    re.compile(r"\bNorthern Mindanao\b", re.IGNORECASE),
+    re.compile(r"\bNegros Island Region\b", re.IGNORECASE),
+]
 
 
 def get_status(text):
-    found = re.findall(r"\(Status: ([^)]*)\)", text)
-    return found[-1] if found else ""
+    found = re.findall(
+        r"\(Status:\s*([^)]+)\)",
+        text,
+        re.IGNORECASE,
+    )
+    return found[-1].strip() if found else ""
 
 
 def get_last_checked(text):
-    found = re.findall(r"\(checked ([^)]+)\)", text, flags=re.I)
-    return found[-1] if found else ""
+    match = re.search(
+        r"\(checked\s+([^)]+)\)",
+        text,
+        re.IGNORECASE,
+    )
+    return match.group(1).strip() if match else ""
 
 
-def is_story_passage(chunk):
-    text = (chunk.get("title", "") + "\n" + chunk.get("text", "")).lower()
-    return any(re.search(rule, text, flags=re.I) for rule in STORY_RULES)
+
+def clean_title(title):
+    return re.sub(
+        r"^\s*\d{2}(?:\.\d+)*[A-Z]?\s+",
+        "",
+        str(title or ""),
+    ).strip()
 
 
-def is_other_region(chunk):
-    text = (chunk.get("title", "") + "\n" + chunk.get("text", "")).lower()
-    if any(marker in text for marker in LOCAL_MARKERS):
+def is_success_story(chunk):
+    title = clean_title(chunk.get("title", ""))
+    text = clean_context(chunk.get("text", ""))
+
+    # Explicit story indicators must appear in the title.
+    if any(rule.search(title) for rule in STORY_TITLE_RULES):
+        return True
+
+    # Require at least two narrative signals in the passage.
+    text_matches = sum(
+        1 for rule in STORY_TEXT_RULES
+        if rule.search(text)
+    )
+
+    return text_matches >= 2
+
+
+def is_service_notice(chunk):
+    """An ADVISORY-style heading about a service being briefly unavailable."""
+    title = clean_title(chunk.get("title", ""))
+    text = clean_context(chunk.get("text", ""))
+
+    if not any(rule.search(title) for rule in NOTICE_TITLE_RULES):
         return False
-    return any(re.search(r"\b" + re.escape(region) + r"\b", text) for region in OTHER_REGIONS)
+
+    return any(rule.search(text) for rule in NOTICE_TEXT_RULES)
+
+
+def is_other_region(text):
+    mentions_car = any(
+        rule.search(text) for rule in CAR_RULES
+    )
+
+    if mentions_car:
+        return False
+
+    mentions_other_region = any(
+        rule.search(text) for rule in OTHER_REGION_RULES
+    )
+
+    if not mentions_other_region:
+        return False
+
+    has_nationwide_wording = bool(
+        re.search(
+            r"\bnationwide\b"
+            r"|\ball regions\b"
+            r"|\bnationwide coverage\b"
+            r"|\bthroughout the Philippines\b"
+            r"|\bnational law\b"
+            r"|\bRepublic Act No\.\s*\d+",
+            text,
+            re.IGNORECASE,
+        )
+    )
+
+    denies_nationwide_scope = bool(
+        re.search(
+            r"\b(?:not|never)\s+(?:a\s+)?nationwide\b",
+            text,
+            re.IGNORECASE,
+        )
+)
+
+    if has_nationwide_wording and not denies_nationwide_scope:
+        return False
+
+    regional_context_rules = [
+        r"\b(?:event|activity|ceremony|training|distribution)"
+        r"\b.{0,100}\b(?:held|conducted|organized|launched)"
+        r"\b.{0,100}\b(?:in|at)\b",
+
+        r"\b(?:regional field office|regional office)"
+        r"\b.{0,100}\b(?:conducted|implemented|distributed|assisted)\b",
+
+        r"\b(?:took|taking)\s+(?:their\s+)?oath\b"
+        r".{0,150}\b(?:regional|extension)\s+office\b",
+
+        r"\bregional wage order\b",
+        r"\bwage order\b",
+        r"\bminimum wage for workers in\b",
+    ]
+
+    return any(
+        re.search(pattern, text, re.IGNORECASE)
+        for pattern in regional_context_rules
+    )
 
 
 def extract_amounts(text):
-    amounts = set()
-    for amount in re.findall(r"(?:₱|PHP\s*)([\d,]+(?:\.\d+)?)", text, flags=re.I):
-        amounts.add(amount.replace(",", "").lower())
-    for percent in re.findall(r"([\d.]+)\s*%", text):
-        amounts.add(percent + "%")
-    return amounts
+    amounts = re.findall(
+        r"(?:PHP|₱)\s*([\d,]+(?:\.\d{1,2})?)",
+        text,
+        re.IGNORECASE,
+    )
+
+    percentages = re.findall(
+        r"\b(\d+(?:\.\d+)?)\s*%",
+        text,
+    )
+
+    normalized = set()
+
+    for value in amounts:
+        number = float(value.replace(",", ""))
+        normalized.add(f"PHP:{number:g}")
+
+    for value in percentages:
+        number = float(value)
+        normalized.add(f"PCT:{number:g}")
+
+    return sorted(normalized)
+
 
 
 def find_conflicts(chunks):
-    conflicts = []
-    for index, first in enumerate(chunks):
-        first_amounts = extract_amounts(first.get("text", ""))
-        if not first_amounts:
-            continue
-        for second in chunks[index + 1:]:
-            second_amounts = extract_amounts(second.get("text", ""))
-            if not second_amounts or first_amounts == second_amounts:
-                continue
-            if first.get("agency", "") and first.get("agency") != second.get("agency", ""):
-                continue
-            title_similarity = SequenceMatcher(
-                None,
-                re.sub(r"[^a-z0-9]+", " ", first.get("title", "").lower()).strip(),
-                re.sub(r"[^a-z0-9]+", " ", second.get("title", "").lower()).strip(),
-            ).ratio()
-            if title_similarity < 0.80:
-                continue
-            first_text = re.sub(r"[^a-z0-9]+", " ", (first.get("title", "") + " " + first.get("text", "")).lower()).strip()
-            second_text = re.sub(r"[^a-z0-9]+", " ", (second.get("title", "") + " " + second.get("text", "")).lower()).strip()
-            if SequenceMatcher(None, first_text, second_text).ratio() < 0.78:
-                continue
-            conflicts.append({
-                "id": first["id"],
-                "other_id": second["id"],
-                "amounts": sorted(first_amounts),
-                "other_amounts": sorted(second_amounts),
-                "checked": get_last_checked(first.get("text", "")),
-                "other_checked": get_last_checked(second.get("text", "")),
+    from difflib import SequenceMatcher
+
+    grouped = defaultdict(list)
+
+    def normalize_for_comparison(text):
+        text = clean_context(text).lower()
+
+        # Replace numbers so different amounts do not reduce similarity.
+        text = re.sub(
+            r"\b\d+(?:[.,]\d+)*\b",
+            " NUMBER ",
+            text,
+        )
+
+        return re.sub(r"\s+", " ", text).strip()
+
+    for chunk in chunks:
+        agency = str(
+            chunk.get("agency") or chunk.get("section") or ""
+        ).strip().lower()
+
+        topic = re.sub(
+            r"\W+",
+            " ",
+            clean_title(chunk.get("title", "")).lower(),
+        ).strip()
+
+        cleaned_text = chunk.get("cleaned_text", "")
+        values = extract_amounts(cleaned_text)
+
+        if agency and topic and values and cleaned_text.strip():
+            grouped[(agency, topic)].append({
+                "id": chunk.get("id", ""),
+                "date": get_last_checked(
+                    chunk.get("text", "")
+                ),
+                "values": values,
+                "text": normalize_for_comparison(cleaned_text),
+                "agency": chunk.get("agency") or chunk.get("section", ""),
+                "topic": clean_title(chunk.get("title", "")),
             })
+
+    conflicts = []
+
+    for entries in grouped.values():
+        for first_index in range(len(entries)):
+            for second_index in range(first_index + 1, len(entries)):
+                first = entries[first_index]
+                second = entries[second_index]
+
+                similarity = SequenceMatcher(
+                    None,
+                    first["text"],
+                    second["text"],
+                ).ratio()
+
+                # Only compare passages with nearly identical wording.
+                if similarity < 0.75:
+                    continue
+
+                if first["values"] != second["values"]:
+                    conflicts.append({
+                        "ids": [first["id"], second["id"]],
+                        "dates": [first["date"], second["date"]],
+                        "agency": first["agency"],
+                        "topic": first["topic"],
+                        "first_values": first["values"],
+                        "second_values": second["values"],
+                        "similarity": round(similarity, 3),
+                    })
+
     return conflicts
 
 
-def build_index(left_out_ids=()):
-    with open(BASE / "data" / "chunks.json", encoding="utf-8") as f:
-        hand_checked = json.load(f)
-    scraped = []
-    if SCRAPED_PATH.exists():
-        with open(SCRAPED_PATH, encoding="utf-8") as f:
-            scraped = json.load(f)
+def prepare_chunks(hand_checked, scraped):
+    documents = []
+    flagged_ids = []
+    story_counts = defaultdict(int)
+    region_counts = defaultdict(int)
+    retained_chunks = []
 
-    left_out_ids = set(left_out_ids) | LEFT_OUT_IDS
-    story_count = 0
-    agency_counts = {}
-    region_count = 0
-    chunks = []
-    for chunk in hand_checked + scraped:
-        if chunk["id"] in left_out_ids:
+    excluded_stories = []
+    excluded_regions = []
+
+    combined = (
+        [(chunk, False) for chunk in hand_checked]
+        + [(chunk, True) for chunk in scraped]
+    )
+
+    for chunk, is_scraped in combined:
+        raw_text = str(chunk.get("text", "") or "")
+        cleaned_text = clean_context(raw_text)
+        title = clean_title(chunk.get("title", ""))
+
+        # Short passages are reported for #51 to rewrite, but they still answer questions,
+        # so only the ones that cleaning leaves empty are kept out of the index.
+        if len(cleaned_text) < MIN_PASSAGE_LENGTH:
+            flagged_ids.append(chunk.get("id", ""))
+
+        if not cleaned_text.strip():
             continue
-        if chunk["id"].startswith("S") and is_story_passage(chunk):
-            story_count += 1
-            agency = chunk.get("agency", "Unknown")
-            agency_counts[agency] = agency_counts.get(agency, 0) + 1
+
+        if is_scraped and (is_success_story(chunk) or is_service_notice(chunk)):
+            agency = (
+                chunk.get("agency")
+                or chunk.get("section")
+                or "Unknown"
+            )
+            story_counts[agency] += 1
+            excluded_stories.append({
+                "id": chunk.get("id", ""),
+                "agency": agency,
+                "title": title,
+                "text": cleaned_text,
+                "reason": "success_story",
+            })
             continue
-        if chunk["id"].startswith("S") and is_other_region(chunk):
-            region_count += 1
+
+        if is_scraped and is_other_region(
+            title + "\n" + cleaned_text
+        ):
+            agency = (
+                chunk.get("agency")
+                or chunk.get("section")
+                or "Unknown"
+            )
+            region_counts[agency] += 1
+            excluded_regions.append({
+                "id": chunk.get("id", ""),
+                "agency": agency,
+                "title": title,
+                "text": cleaned_text,
+                "reason": "other_region",
+            })
             continue
-        chunks.append(chunk)
 
-    print(f"Loaded {len(hand_checked)} hand-checked chunks and {len(scraped)} extracted chunks")
+        metadata = {
+            "id": chunk.get("id", ""),
+            "section": chunk.get("section", ""),
+            "title": title,
+            "status": get_status(raw_text),
+            "url": chunk.get("url", ""),
+            "last_checked": get_last_checked(raw_text),
+        }
 
-    flagged = []
-    for chunk in hand_checked:
-        cleaned = clean_context(chunk["text"])
-        if chunk["id"] not in left_out_ids and (not cleaned or len(cleaned) < 120):
-            flagged.append(chunk["id"])
-            print(f"Flagged hand-checked passage: {chunk['id']} ({len(cleaned)} characters)")
-
-    for agency in sorted(agency_counts):
-        print(f"Left out {agency_counts[agency]} story passages from {agency}")
-
-    conflicts = find_conflicts(chunks)
-    for conflict in conflicts:
-        print(
-            f"Conflict: {conflict['id']} ({conflict['checked'] or 'no date'}, "
-            f"{', '.join(conflict['amounts'])}) vs "
-            f"{conflict['other_id']} ({conflict['other_checked'] or 'no date'}, "
-            f"{', '.join(conflict['other_amounts'])})"
+        documents.append(
+            Document(
+                page_content=title + "\n" + cleaned_text,
+                metadata=metadata,
+            )
         )
 
+        retained = dict(chunk)
+        retained["cleaned_text"] = cleaned_text
+        retained_chunks.append(retained)
+
+    return {
+        "documents": documents,
+        "flagged_ids": flagged_ids,
+        "story_counts": dict(story_counts),
+        "region_counts": dict(region_counts),
+        "excluded_stories": excluded_stories,
+        "excluded_regions": excluded_regions,
+        "conflicts": find_conflicts(retained_chunks),
+    }
+
+
+def left_out_ids(result):
+    """Ids kept out of the index: stories, other-region passages and empty ones."""
+    return {chunk["id"] for chunk in result["excluded_stories"] + result["excluded_regions"]} | set(result["flagged_ids"])
+
+
+def check_facts_against_index(result, records):
+    """Check data/facts.json against what this build indexed (see #58)."""
+    indexed = {document.metadata["id"] for document in result["documents"]}
+    left_out = left_out_ids(result)
+    return facts.check_facts(records, indexed | left_out, left_out)
+
+
+def build_index():
+    with open(
+        BASE / "data" / "chunks.json",
+        encoding="utf-8",
+    ) as file:
+        hand_checked = json.load(file)
+
+    scraped = []
+
+    if SCRAPED_PATH.exists():
+        with open(SCRAPED_PATH, encoding="utf-8") as file:
+            scraped = json.load(file)
+
+    print(
+        f"Loaded {len(hand_checked)} hand-checked chunks "
+        f"and {len(scraped)} extracted chunks."
+    )
+
+    result = prepare_chunks(hand_checked, scraped)
+    documents = result["documents"]
+    hand_checked_kept = sum(1 for document in documents if document.metadata["id"].startswith("K"))
+    extracted_kept = len(documents) - hand_checked_kept
+
+    print(f"Retained passages: {len(documents)}")
+    print(
+        "Short or empty passages flagged:",
+        len(result["flagged_ids"]),
+    )
+    print("Flagged IDs:", result["flagged_ids"])
+    print(
+        "Success-story exclusions by agency:",
+        result["story_counts"],
+    )
+    print(
+        "Other-region exclusions by agency:",
+        result["region_counts"],
+    )
+    print(f"Total conflicts detected: {len(result['conflicts'])}")
+
     fact_records = facts.load_facts()
-    problems = facts.check_facts(fact_records, {c["id"] for c in chunks}, left_out_ids)
+    problems = check_facts_against_index(result, fact_records)
     if problems:
         for problem in problems:
             print(f"Bad fact: {problem}")
         raise SystemExit(f"{len(problems)} problems in data/facts.json. Fix them and run the build again.")
-    print(f"Loaded {len(fact_records)} facts: " + ", ".join(f"{attribute} {count}" for attribute, count in sorted(facts.count_by_attribute(fact_records).items())))
+    print(
+        f"Loaded {len(fact_records)} facts: "
+        + ", ".join(f"{attribute} {count}" for attribute, count in sorted(facts.count_by_attribute(fact_records).items()))
+    )
 
-    documents = [
-        Document(
-            page_content=c["title"] + "\n" + clean_context(c["text"]),
-            metadata={
-                "id": c["id"],
-                "section": c["section"],
-                "title": c["title"],
-                "status": get_status(c["text"]),
-                "url": c.get("url", ""),
-                "agency": c.get("agency", ""),
-                "last_checked": get_last_checked(c["text"]),
-            },
+    for conflict in result["conflicts"]:
+        print(
+            "CONFLICT:",
+            conflict["agency"],
+            "|",
+            conflict["topic"],
+            "| IDs:",
+            conflict["ids"],
+            "| Dates:",
+            conflict["dates"],
+            "| Values:",
+            conflict["first_values"],
+            "vs",
+            conflict["second_values"],
         )
-        for c in chunks
-    ]
 
     shutil.rmtree(DB_PATH, ignore_errors=True)
+
     embeddings = HuggingFaceEmbeddings(model_name=EMBED_MODEL)
+
     vector_store = Chroma.from_documents(
         documents=documents,
         embedding=embeddings,
-        ids=[c["id"] for c in chunks],
+        ids=[
+            document.metadata["id"]
+            for document in documents
+        ],
         collection_name=COLLECTION,
         persist_directory=str(DB_PATH),
     )
 
-    hand_count = sum(1 for c in chunks if c["id"].startswith("K"))
-    scraped_count = sum(1 for c in chunks if c["id"].startswith("S"))
+    stories = sum(result["story_counts"].values())
+    regions = sum(result["region_counts"].values())
     print(
-        f"Done. The collection has {len(vector_store.get()['ids'])} chunks "
-        f"({hand_count} hand-checked + {scraped_count} extracted). "
-        f"{story_count} stories and {region_count} other-region passages left out "
-        f"({len(flagged)} passages flagged, {len(conflicts)} conflicts)."
+        f"Done. The collection has {len(vector_store.get()['ids'])} passages "
+        f"({hand_checked_kept} hand-checked + {extracted_kept} extracted; "
+        f"{stories} stories and {regions} other-region passages left out, "
+        f"{len(result['flagged_ids'])} passages flagged, {len(result['conflicts'])} conflicts)."
     )
-    return vector_store
 
 
 if __name__ == "__main__":

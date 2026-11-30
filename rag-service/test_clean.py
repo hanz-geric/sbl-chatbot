@@ -1,4 +1,4 @@
-from generator import clean_context
+from clean import clean_context
 
 
 def test_answer_that_is_only_a_cross_reference_leaves_no_dangling_arrow():
@@ -29,3 +29,13 @@ def test_section_number_at_start_of_title_is_removed():
     text = "01.6 BIR Tax Registration > When to register\nRegister on or before the first sale."
 
     assert clean_context(text) == "BIR Tax Registration > When to register\nRegister on or before the first sale."
+
+
+def test_a_bare_status_label_without_brackets_is_removed():
+    assert clean_context("Register the books there. Status: FOR VALIDATION.\nKeep the receipt.") == \
+        "Register the books there.\nKeep the receipt."
+
+
+def test_a_bracketed_team_note_around_a_validation_label_is_removed():
+    assert clean_context("Baguio steps are in Section 02 (draft, FOR VALIDATION; the interview did not push through).") == \
+        "Baguio steps are in Section 02."
