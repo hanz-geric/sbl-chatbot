@@ -19,6 +19,20 @@ def passage(id, title, text, status="VERIFIED", url=""):
     return SimpleNamespace(page_content=title + "\n" + text, metadata={"id": id, "title": title, "status": status, "url": url, "section": "", "agency": ""})
 
 
+real_fact_answer = answer_module.facts.fact_answer
+
+
+@pytest.fixture(autouse=True)
+def no_fact_answers(monkeypatch):
+    # These tests are about passages; the real facts.json would answer many of their questions.
+    monkeypatch.setattr(answer_module.facts, "fact_answer", lambda *args, **kwargs: None)
+
+
+@pytest.fixture
+def facts_on(monkeypatch):
+    monkeypatch.setattr(answer_module.facts, "fact_answer", real_fact_answer)
+
+
 @pytest.fixture
 def found(monkeypatch):
     def set_results(results):
@@ -269,3 +283,48 @@ def test_a_question_about_cooking_food_to_sell_is_still_answered(monkeypatch):
     _, _, kind = answer("Do I need a permit to cook and sell food at home?")
 
     assert kind == "answer"
+
+
+def fact_record(**changes):
+    record = {"id": "F001", "entity": "DTI business name registration", "aliases": ["DTI business name"], "attribute": "fee",
+              "value": "PHP 500 for a city scope", "scope": "nationwide", "source_id": "K012", "checked": "2026-11-29"}
+    record.update(changes)
+    return record
+
+
+def test_a_fee_question_gets_the_fact_answer_with_its_source_and_date(monkeypatch, facts_on):
+    source = passage("K012", "01.2 DTI business name registration", "The fee is PHP 500 for a city scope.")
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record()])
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(passage("K013", "01.3 Renewal", "Register again every five years."), 0.6)])
+
+    text, sources, kind = answer("How much is DTI business name registration?")
+
+    assert kind == "answer"
+    assert text == "Fee for DTI business name registration: PHP 500 for a city scope."
+    assert sources == [{"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": "", "checked": "2026-11-29"}]
+
+
+def test_a_question_the_facts_do_not_cover_gets_the_passage_answer(monkeypatch, facts_on):
+    monkeypatch.setattr(answer_module, "all_docs", [passage("K012", "01.2 DTI", "x")])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record()])
+    monkeypatch.setattr(answer_module, "search_with_distance",
+                        lambda question: [(passage("K013", "01.3 Renewal", "Register again every five years."), 0.6)])
+
+    text, sources, kind = answer("How often do I renew a liquor licence?")
+
+    assert kind == "answer"
+    assert text == "Renewal\nRegister again every five years."
+    assert [source["title"] for source in sources] == ["01.3 Renewal"]
+
+
+def test_an_off_topic_question_never_gets_a_fact_answer(monkeypatch, facts_on):
+    monkeypatch.setattr(answer_module, "all_docs", [passage("K012", "01.2 NBA", "x")])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record(entity="NBA", aliases=["NBA"], attribute="office", value="New York")])
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(passage("K013", "01.3 Renewal", "x"), 0.9)])
+
+    text, sources, kind = answer("Where is the NBA office?")
+
+    assert kind == "off_topic"
+    assert text == answer_module.OFF_TOPIC_REPLY
+    assert sources == []

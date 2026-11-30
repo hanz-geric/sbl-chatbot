@@ -343,3 +343,13 @@ def test_header_chat_buttons_and_mobile_layout_are_present(tmp_path, monkeypatch
     assert 'id="deleteChatButton"' in html
     assert "Delete this chat? This can&#39;t be undone." in html or "Delete this chat? This can't be undone." in html
     assert "@media (max-width: 600px)" in html
+
+
+def test_a_fact_source_shows_the_date_it_was_checked(client):
+    with client.session_transaction() as state:
+        state["sid"] = "owner-a"
+        state["chat"] = "owner-a"
+    sources = [{"title": "01.2 DTI", "status": "VERIFIED", "url": "", "checked": "2026-11-29"}]
+    app.save_message("owner-a", "bot", "The fee is PHP 500.", json.dumps(sources))
+
+    assert "(checked 2026-11-29)" in client.get("/messages").get_data(as_text=True)

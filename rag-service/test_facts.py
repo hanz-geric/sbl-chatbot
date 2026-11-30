@@ -81,3 +81,122 @@ def test_count_by_attribute_counts_only_attributes_in_use():
     counts = facts.count_by_attribute([fact(), fact(id="F002", attribute="validity", value="5 years"), fact(id="F003", attribute="validity", value="1 year", entity="Mayor's Permit", scope="Baguio City")])
 
     assert counts == {"fee": 1, "validity": 2}
+
+
+# fact_answer (#60): a small fake facts list and a fake source lookup, so no index is needed.
+SOURCES = {
+    "K005": {"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": ""},
+    "K045": {"title": "02.1 Where to apply", "status": "VERIFIED", "url": ""},
+    "K046": {"title": "02.2 Requirements", "status": "VERIFIED", "url": ""},
+    "K050": {"title": "03.1 BIR registration", "status": "VERIFIED", "url": ""},
+    "K060": {"title": "04.1 La Trinidad permit", "status": "VERIFIED", "url": ""},
+}
+
+
+def find_source(source_id):
+    return dict(SOURCES[source_id])
+
+
+def ask(question, records):
+    return facts.fact_answer(question, records, find_source)
+
+
+PERMIT = dict(id="F010", entity="Mayor's Permit", aliases=["business permit", "permit to operate"], scope="Baguio City", source_id="K045", checked="2026-11-27")
+
+
+def test_a_fee_question_returns_the_exact_value_with_its_source_and_date():
+    text, sources = ask("How much is DTI business name registration?", [fact()])
+
+    assert text == "Fee for DTI business name registration: PHP 500 (city/municipal scope) plus PHP 30 documentary stamp tax."
+    assert sources == [{"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": "", "checked": "2026-11-29"}]
+
+
+def test_an_alias_finds_the_entity_even_with_different_capitals():
+    permit = fact(**PERMIT, attribute="office", value="Permits and Licensing Division, Baguio City Hall")
+
+    text, _ = ask("where do I get a BUSINESS PERMIT in Baguio?", [permit])
+
+    assert text == "Office for Mayor's Permit: Permits and Licensing Division, Baguio City Hall."
+
+
+def test_an_alias_only_matches_whole_words():
+    assert ask("How much is the BNRSX fee?", [fact(aliases=["BNRS"], entity="Something else")]) is None
+
+
+def test_la_trinidad_in_the_question_picks_the_la_trinidad_fact():
+    baguio = fact(**PERMIT, attribute="office", value="Baguio City Hall")
+    trinidad = fact(**{**PERMIT, "id": "F011", "scope": "La Trinidad", "source_id": "K060"}, attribute="office", value="La Trinidad Municipal Hall")
+
+    assert ask("Where is the business permit office in La Trinidad?", [baguio, trinidad])[0].endswith("La Trinidad Municipal Hall.")
+    assert ask("Where is the business permit office in Baguio?", [baguio, trinidad])[0].endswith("Baguio City Hall.")
+    assert ask("Where is the business permit office?", [trinidad, baguio])[0].endswith("Baguio City Hall.")
+
+
+def test_without_a_local_fact_the_nationwide_fact_is_used_and_another_town_is_not():
+    nationwide = fact(**{**PERMIT, "scope": "nationwide"}, attribute="office", value="Any city hall")
+    trinidad = fact(**{**PERMIT, "id": "F011", "scope": "La Trinidad", "source_id": "K060"}, attribute="office", value="La Trinidad Municipal Hall")
+
+    assert ask("Where is the business permit office?", [trinidad, nationwide])[0].endswith("Any city hall.")
+    # The only fact is for another town, so the question goes to the passages instead.
+    assert ask("Where is the business permit office?", [trinidad]) is None
+    assert ask("Where is the business permit office in Baguio?", [trinidad]) is None
+
+
+def test_two_entities_in_one_question_give_two_lines_in_the_order_asked():
+    bir = fact(id="F020", entity="BIR registration", aliases=["BIR registration"], value="No fee for registration", source_id="K050")
+
+    text, sources = ask("Compare the BIR registration fee and the DTI business name fee", [fact(), bir])
+
+    assert text.split("\n") == ["Fee for BIR registration: No fee for registration.",
+                                "Fee for DTI business name registration: PHP 500 (city/municipal scope) plus PHP 30 documentary stamp tax."]
+    assert [source["title"] for source in sources] == ["03.1 BIR registration", "01.2 DTI business name registration"]
+
+
+def test_dti_and_bir_registration_fees_names_both_entities():
+    dti = fact(aliases=["DTI registration"])
+    bir = fact(id="F020", entity="BIR registration", aliases=["BIR registration"], value="No fee for registration", source_id="K050")
+
+    text, _ = ask("DTI and BIR registration fees", [bir, dti])
+
+    assert text.split("\n")[0].startswith("Fee for DTI business name registration")
+    assert text.split("\n")[1].startswith("Fee for BIR registration")
+
+
+def test_requirements_become_a_bullet_list():
+    requirements = fact(**{**PERMIT, "source_id": "K046"}, attribute="requirements", value=["Barangay clearance", "Lease contract"])
+
+    text, _ = ask("What are the requirements for a business permit in Baguio?", [requirements])
+
+    assert text == "Requirements for Mayor's Permit:\n* Barangay clearance\n* Lease contract"
+
+
+def test_several_attributes_give_one_line_each_and_one_source_listed_once():
+    fee = fact()
+    validity = fact(id="F002", attribute="validity", value="Valid for 5 years", checked="2026-11-23")
+
+    text, sources = ask("What is the fee and validity of DTI business name registration?", [validity, fee])
+
+    assert text.split("\n") == ["Fee for DTI business name registration: PHP 500 (city/municipal scope) plus PHP 30 documentary stamp tax.",
+                                "Validity for DTI business name registration: Valid for 5 years."]
+    assert len(sources) == 1
+    assert sources[0]["checked"] == "2026-11-23"  # the oldest check of the facts that share it
+
+
+def test_no_attribute_word_shows_the_main_facts():
+    office = fact(id="F003", attribute="office", value="Any DTI office")
+    validity = fact(id="F002", attribute="validity", value="Valid for 5 years")
+
+    text, _ = ask("Tell me about DTI business name registration", [fact(), office, validity])
+
+    assert text.split("\n") == ["Fee for DTI business name registration: PHP 500 (city/municipal scope) plus PHP 30 documentary stamp tax.",
+                                "Office for DTI business name registration: Any DTI office."]
+
+
+def test_no_matching_entity_or_attribute_returns_none():
+    assert ask("How much is a liquor license?", [fact()]) is None
+    assert ask("Where is DTI business name registration done?", [fact()]) is None
+
+
+def test_a_descriptive_question_without_an_attribute_goes_to_the_passages():
+    assert ask("What is DTI business name registration and what are its benefits?", [fact()]) is None
+    assert ask("Explain DTI business name registration", [fact()]) is None
