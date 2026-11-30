@@ -71,15 +71,17 @@ Browser  Displays answer, sources, and chat history
 
 ### Request flow
 
-1. The browser sends the question to `POST /ask`.
-2. `app.py` validates the input and saves the user message.
-3. `app.py` calls `answer(question)` from `answer.py`.
-4. `answer()` calls `retrieval.search(question)`.
-5. Retrieval combines Chroma vector similarity results and BM25 keyword results using reciprocal rank fusion, returning up to five passages.
-6. If no passage is within `MAX_DISTANCE`, `answer()` returns `NO_RESULTS_REPLY`, no sources, and kind `no_match`.
-7. Otherwise, it returns the first retrieved passage after `clean_context()`, along with unique sources and kind `answer`.
-8. Flask returns a plain-text response, saves the bot message, saves sources only when kind is `answer`, and records the response time.
-9. The browser displays the response and reloads chat messages from `/messages`.
+1. The browser stores owner identity in cookie `sid` and the current conversation id in cookie `chat`.
+2. `POST /chats/new` creates a fresh conversation id; `POST /chats/delete` deletes only a conversation owned by the current `sid`.
+3. The browser sends the question to `POST /ask`.
+4. `app.py` validates the input and creates the conversation row on the first question.
+5. `app.py` saves the user message under the current conversation id and calls `answer(question)`.
+6. `answer()` calls `retrieval.search(question)`.
+7. Retrieval combines Chroma vector similarity results and BM25 keyword results using reciprocal rank fusion, returning up to five passages.
+8. If no passage is within `MAX_DISTANCE`, `answer()` returns `NO_RESULTS_REPLY`, no sources, and kind `no_match`.
+9. Otherwise, it returns the first retrieved passage after `clean_context()`, along with unique sources and kind `answer`.
+10. Flask returns a plain-text response, saves the bot message, saves sources only when kind is `answer`, and records the response time.
+11. The browser displays the response and reloads messages for the current conversation from `/messages`.
 
 There is no agent, router model, answer-generation model, streaming loop, or web-search tool. The application does not call Ollama or Tavily.
 `answer()` labels a result as `answer`, `no_match`, or `off_topic`; only `answer` results save sources.
@@ -488,11 +490,21 @@ CREATE TABLE IF NOT EXISTS messages (
     response_time REAL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 )
+
+CREATE TABLE IF NOT EXISTS conversations (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    title TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+)
 ```
 
 - `sources` stores a JSON list of source objects or `NULL`.
-- Chat history is separated by browser session.
-- Flask's signed session cookie holds a random session ID generated using `secrets.token_hex(16)`.
+- `messages.session_id` holds the conversation id.
+- The `conversations` row identifies the browser owner and stores the 40-character title from the first question.
+- Chat history is separated by conversation, and delete operations require both conversation id and owner.
+- Flask's signed session cookie holds `sid` as the browser owner and `chat` as the current conversation id. Both are random hex strings generated using `secrets.token_hex(16)`.
+- Existing `messages` rows are migrated to a conversation whose id and owner equal their old `session_id`.
 - Each team member has a local database.
 - `chat.db` must not be committed.
 - The Chroma index is rebuilt locally using `build_index.py`.

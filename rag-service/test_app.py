@@ -1,5 +1,6 @@
 
 import json
+import sqlite3
 
 import pytest
 
@@ -184,3 +185,161 @@ def test_section_numbers_are_removed_from_source_titles(tmp_path, monkeypatch):
     assert "08.3" not in html
     assert "02.1A" not in html
     assert "07." not in html
+
+
+def test_new_chat_starts_empty_and_keeps_old_messages(client, monkeypatch):
+    monkeypatch.setattr(
+        app,
+        "answer",
+        lambda question: ("Answer.", [], "no_match"),
+    )
+
+    client.post("/ask", data={"question": "First chat question"})
+    with client.session_transaction() as state:
+        old_chat = state["chat"]
+
+    response = client.post("/chats/new")
+
+    assert response.get_json() == {"status": "ok"}
+    with client.session_transaction() as state:
+        new_chat = state["chat"]
+    assert new_chat != old_chat
+    assert client.get("/").get_data(as_text=True).find("First chat question") == -1
+
+    with app.get_db() as db:
+        old_messages = db.execute(
+            "SELECT * FROM messages WHERE session_id = ?", (old_chat,)
+        ).fetchall()
+    assert len(old_messages) == 2
+
+
+def test_delete_chat_removes_only_current_chat_and_row(client, monkeypatch):
+    monkeypatch.setattr(
+        app,
+        "answer",
+        lambda question: ("Answer.", [], "no_match"),
+    )
+
+    client.post("/ask", data={"question": "Delete me"})
+    with client.session_transaction() as state:
+        old_chat = state["chat"]
+
+    client.post("/chats/new")
+    with client.session_transaction() as state:
+        current_chat = state["chat"]
+    client.post("/ask", data={"question": "Keep me"})
+
+    response = client.post("/chats/delete")
+
+    assert response.get_json() == {"status": "ok"}
+    with app.get_db() as db:
+        assert db.execute(
+            "SELECT COUNT(*) FROM messages WHERE session_id = ?",
+            (old_chat,),
+        ).fetchone()[0] == 2
+        assert db.execute(
+            "SELECT COUNT(*) FROM conversations WHERE id = ?",
+            (old_chat,),
+        ).fetchone()[0] == 1
+        assert db.execute(
+            "SELECT COUNT(*) FROM messages WHERE session_id = ?",
+            (current_chat,),
+        ).fetchone()[0] == 0
+        assert db.execute(
+            "SELECT COUNT(*) FROM conversations WHERE id = ?",
+            (current_chat,),
+        ).fetchone()[0] == 0
+
+
+def test_browser_cannot_delete_another_owner_conversation(client):
+    with client.session_transaction() as state:
+        state["sid"] = "owner-a"
+        state["chat"] = "owner-b-chat"
+
+    with app.get_db() as db:
+        db.execute(
+            "INSERT INTO conversations(id, owner, title) VALUES(?,?,?)",
+            ("owner-b-chat", "owner-b", "Other chat"),
+        )
+        db.execute(
+            "INSERT INTO messages(session_id, role, content) VALUES(?,?,?)",
+            ("owner-b-chat", "user", "Private question"),
+        )
+
+    response = client.post("/chats/delete")
+
+    assert response.get_json() == {"status": "ok"}
+    with app.get_db() as db:
+        assert db.execute(
+            "SELECT COUNT(*) FROM messages WHERE session_id = ?",
+            ("owner-b-chat",),
+        ).fetchone()[0] == 1
+        assert db.execute(
+            "SELECT COUNT(*) FROM conversations WHERE id = ?",
+            ("owner-b-chat",),
+        ).fetchone()[0] == 1
+
+
+def test_first_question_creates_conversation_with_40_character_title(client, monkeypatch):
+    monkeypatch.setattr(
+        app,
+        "answer",
+        lambda question: ("Answer.", [], "no_match"),
+    )
+    question = "A" * 50
+
+    client.post("/ask", data={"question": question})
+
+    with client.session_transaction() as state:
+        chat_id = state["chat"]
+        owner = state["sid"]
+    with app.get_db() as db:
+        conversation = db.execute(
+            "SELECT * FROM conversations WHERE id = ?", (chat_id,)
+        ).fetchone()
+    assert conversation is not None
+    assert conversation["title"] == "A" * 40
+    assert conversation["owner"] == owner
+
+
+def test_existing_database_messages_remain_visible(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, "DB_PATH", tmp_path / "chat.db")
+    db = sqlite3.connect(app.DB_PATH)
+    db.execute("""
+        CREATE TABLE messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            role TEXT NOT NULL,
+            content TEXT NOT NULL,
+            sources TEXT,
+            response_time REAL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    db.execute(
+        "INSERT INTO messages(session_id, role, content) VALUES(?,?,?)",
+        ("old-owner", "user", "Old question"),
+    )
+    db.commit()
+    db.close()
+
+    app.create_table()
+    client = app.app.test_client()
+    with client.session_transaction() as state:
+        state["sid"] = "old-owner"
+
+    html = client.get("/").get_data(as_text=True)
+
+    assert "Old question" in html
+
+
+def test_header_chat_buttons_and_mobile_layout_are_present(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, "DB_PATH", tmp_path / "chat.db")
+    app.create_table()
+
+    html = app.app.test_client().get("/").get_data(as_text=True)
+
+    assert 'id="newChatButton"' in html
+    assert 'id="deleteChatButton"' in html
+    assert "Delete this chat? This can&#39;t be undone." in html or "Delete this chat? This can't be undone." in html
+    assert "@media (max-width: 600px)" in html
