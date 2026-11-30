@@ -362,7 +362,7 @@ Exact values (fees, requirements, offices) are stored as **facts**, not as answe
 - `checked` is not a date
 - an `id` is repeated, or two facts share the same `entity` + `attribute` + `scope`
 
-When the facts are valid, the build prints the count per attribute, for example `Loaded 3 facts: fee 1, office 1, validity 1`. The file starts with 3 example facts; #59 fills it in and #60 uses it in answers.
+When the facts are valid, the build prints the count per attribute. The facts file currently contains 79 facts across 25 common entities. #60 uses these facts in answers.
 
 ---
 
