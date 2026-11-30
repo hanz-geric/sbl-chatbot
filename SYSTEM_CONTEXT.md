@@ -76,10 +76,10 @@ Browser  Displays answer, sources, and chat history
 3. The browser sends the question to `POST /ask`.
 4. `app.py` validates the input and creates the conversation row on the first question.
 5. `app.py` saves the user message under the current conversation id and calls `answer(question)`.
-6. `answer()` first checks whether the question matches a scoped penalty fact's subject or alias.
-7. If a fact matches, it returns that fact's value and the source passage.
-8. Otherwise, it calls retrieval, which combines Chroma vector similarity results and BM25 keyword results using reciprocal rank fusion, returning up to five passages.
-9. `answer()` applies the answer cutoff and topic checks, then returns a passage, a no-match reply, or an off-topic reply.
+6. `answer()` first checks whether the question matches a scoped penalty fact's subject or alias; if one does, it returns that fact's value with the source passage.
+7. Otherwise it calls retrieval, which combines Chroma vector similarity results and BM25 keyword results using reciprocal rank fusion, returning up to five passages.
+8. The topic checks run next: business wording keeps a question on topic, `ALWAYS_OFF_TOPIC` phrases give `off_topic` whatever the distance, and the remaining keywords apply only above `OFF_TOPIC_DISTANCE`.
+9. A passage beyond `ANSWER_DISTANCE`, a `08.3` not-covered passage, or no passage at all gives a no-match reply that names an office; otherwise the first passage is returned after `clean_context()`, with unique sources and kind `answer`.
 10. Flask returns a plain-text response, saves the bot message, saves sources only when kind is `answer`, and records the response time.
 11. The browser displays the response and reloads messages for the current conversation from `/messages`.
 
