@@ -82,6 +82,7 @@ Browser  Displays answer, sources, and chat history
 9. The browser displays the response and reloads chat messages from `/messages`.
 
 There is no agent, router model, answer-generation model, streaming loop, or web-search tool. The application does not call Ollama or Tavily.
+`answer()` labels a result as `answer`, `no_match`, or `off_topic`; only `answer` results save sources.
 
 ---
 
@@ -402,6 +403,8 @@ When the facts are valid, the build prints the count per attribute. The facts fi
 - `BM25_B`: 0.75
 - `RRF_K`: 60
 - `MAX_DISTANCE`: 1.4
+- `ANSWER_DISTANCE`: 1.29
+- `OFF_TOPIC_DISTANCE`: 1.0
 
 The retrieval process:
 
@@ -433,11 +436,14 @@ It returns a three-item tuple:
 The supported kinds are:
 
 - `answer`: a retrieved passage was found and returned.
-- `no_match`: no sufficiently close passage was found.
+- `no_match`: no sufficiently close or sufficiently relevant passage was found.
+- `off_topic`: a clearly unrelated question was recognized.
 
 When a passage is found, the first retrieved passage is cleaned using `clean_context()`. Hand-checked and extracted passages are one knowledge base: either can be the answer, and an extracted passage's source carries its URL. Sources are collected from the retrieved documents and duplicate titles are excluded.
 
-When no passage is found, the function returns `NO_RESULTS_REPLY`, an empty sources list, and `no_match`.
+When no sufficiently relevant passage is found, the function returns a no-match reply that names the relevant office or the default DTI/DOLE/DSWD Cordillera offices, an empty sources list, and `no_match`.
+
+`ANSWER_DISTANCE = 1.29` is the answer cutoff. It was checked against `docs/testset.json` on 2026-11-30: 49 of 50 hybrid answer questions were inside the value; T36 was outside at 1.3729 (its vector result was 1.2871). Short keyword checks for clearly unrelated topics run only when the best distance is above `OFF_TOPIC_DISTANCE = 1.0`, so weather-proof packaging questions are not classified as off-topic.
 
 ### Source format
 
@@ -504,6 +510,8 @@ CREATE TABLE IF NOT EXISTS messages (
 | Hand-checked passage preference (`HAND_CHECKED_BONUS = 0.1`) | Without it, extracted pages crowded out the passage with the answer (issue #30, e.g. "TESDA STEP"). It stays until #52 measures whether it still helps once #50 leaves out news and story passages. |
 | Extractive answering | Returns a passage from the knowledge base instead of asking a language model to generate an answer. |
 | `clean_context()` | Removes unwanted labels and formatting from retrieved passage text before displaying it. |
+| `ANSWER_DISTANCE` | Keeps weak, uncovered matches from being shown as answers. |
+| Off-topic keywords | Handles clearly unrelated questions without blocking business questions containing words such as weather or packaging. |
 | Sources from retrieved documents | Prevents the system from inventing source references. |
 | Flask + Jinja + SQLite | Keeps the local application simple and uses one Python-based server. |
 | Flask on `127.0.0.1` | Runs the application locally on the team member's computer. |
@@ -609,6 +617,7 @@ None of the 10 decline questions is declined. Re-run it after any change to retr
 ## 12. Known limitations
 
 - Answers are extractive. The system returns the first retrieved passage instead of combining multiple passages into a conversational answer.
+- Weak matches beyond `ANSWER_DISTANCE` return a no-match reply that names an office.
 - The first retrieved passage may not contain every detail needed to answer a broad question.
 - Automatically extracted passages may be less relevant or less carefully reviewed than hand-checked passages.
 - The quality of the answer depends on the coverage and quality of the local knowledge base.

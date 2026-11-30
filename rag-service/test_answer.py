@@ -7,6 +7,7 @@ import pytest
 # gets a stub here and each test sets the results it should see.
 stub = ModuleType("retrieval")
 stub.search = lambda query: []
+stub.search_with_distance = lambda query: []
 sys.modules["retrieval"] = stub
 
 import answer as answer_module
@@ -14,12 +15,15 @@ from answer import answer
 
 
 def passage(id, title, text, status="VERIFIED", url=""):
-    return SimpleNamespace(page_content=title + "\n" + text, metadata={"id": id, "title": title, "status": status, "url": url})
+    return SimpleNamespace(page_content=title + "\n" + text, metadata={"id": id, "title": title, "status": status, "url": url, "section": "", "agency": ""})
 
 
 @pytest.fixture
 def found(monkeypatch):
-    return lambda results: monkeypatch.setattr(answer_module, "search", lambda question: results)
+    def set_results(results):
+        monkeypatch.setattr(answer_module, "search", lambda question: results)
+        monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 0.5) for doc in results])
+    return set_results
 
 
 def test_nothing_found_gives_no_match_without_sources(found):
@@ -28,7 +32,7 @@ def test_nothing_found_gives_no_match_without_sources(found):
     text, sources, kind = answer("hello")
 
     assert kind == "no_match"
-    assert text == answer_module.NO_RESULTS_REPLY
+    assert "DTI, DOLE or DSWD Cordillera (CAR)" in text
     assert sources == []
 
 
@@ -72,3 +76,67 @@ def test_a_title_with_several_passages_is_listed_once(found):
     _, sources, _ = answer("How much is the DTI business name fee?")
 
     assert [source["title"] for source in sources] == ["01.2 DTI business name registration", "01.3 Renewal"]
+
+
+def test_passage_inside_answer_distance_gives_answer(monkeypatch):
+    doc = passage("K012", "01.2 DTI business name registration", "The fee is PHP 500.")
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 1.20)])
+
+    text, sources, kind = answer("How much is DTI registration?")
+
+    assert kind == "answer"
+    assert "PHP 500" in text
+    assert sources
+
+
+def test_passage_outside_answer_distance_names_agency(monkeypatch):
+    doc = passage("S00042", "Food program", "Nearby program information.")
+    doc.metadata["agency"] = "FDA"
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 1.50)])
+
+    text, sources, kind = answer("How much is a special FDA fee?")
+
+    assert kind == "no_match"
+    assert "FDA" in text
+    assert sources == []
+
+
+def test_no_passage_names_default_offices(monkeypatch):
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [])
+
+    text, sources, kind = answer("How much is a liquor license in La Trinidad?")
+
+    assert kind == "no_match"
+    assert "DTI, DOLE or DSWD Cordillera (CAR)" in text
+    assert sources == []
+
+
+def test_weather_question_is_off_topic(monkeypatch):
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [])
+
+    text, sources, kind = answer("What's the weather in Baguio?")
+
+    assert kind == "off_topic"
+    assert text == answer_module.OFF_TOPIC_REPLY
+    assert sources == []
+
+
+def test_weather_proof_packaging_question_is_not_off_topic(monkeypatch):
+    doc = passage("K012", "Packaging", "Use weather-proof packaging for products.")
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 1.10)])
+
+    text, _, kind = answer("How do I start a weather-proof packaging business?")
+
+    assert kind == "answer"
+
+
+def test_not_covered_passage_names_office(monkeypatch):
+    doc = passage("K132", "08.3 Topics not covered", "The item is not covered.")
+    doc.metadata["section"] = "08.3"
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 0.50)])
+
+    text, sources, kind = answer("How much is this covered fee?")
+
+    assert kind == "no_match"
+    assert "DTI, DOLE or DSWD Cordillera (CAR)" in text
+    assert sources == []
