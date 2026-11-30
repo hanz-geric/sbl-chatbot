@@ -485,3 +485,64 @@ def test_the_real_facts_do_not_take_over_a_yes_no_question(monkeypatch, facts_on
 
     assert kind == "answer"
     assert "I only sell online from home" in text
+
+
+# Question-type cues (#55). The fake embeddings above score by word overlap, so they cannot
+# stand in for MiniLM's margins; the detection and the marker matching are checked directly,
+# and one test proves answer() applies the bonus at all.
+
+
+def test_a_question_asks_for_the_kinds_of_answer_its_words_name():
+    assert answer_module.question_cues("How much is a DTI business name?") == ["fee"]
+    assert answer_module.question_cues("Magkano ang business permit?") == ["fee"]
+    assert answer_module.question_cues("What documents do I need?") == ["requirements"]
+    assert answer_module.question_cues("Where do I apply?") == ["office"]
+    assert answer_module.question_cues("Who can register a business name?") == ["eligibility"]
+    assert answer_module.question_cues("Tell me about BMBE") == []
+    assert sorted(answer_module.question_cues("What are the requirements and how much is the fee?")) == ["fee", "requirements"]
+
+
+def test_a_unit_earns_the_bonus_when_it_looks_like_the_kind_asked_for():
+    bonus = answer_module.CUE_BONUS
+    assert answer_module.cue_bonus("The fee is PHP 500.", ["fee"]) == bonus
+    assert answer_module.cue_bonus("Registration is free of charge for BMBE.", ["fee"]) == 0
+    assert answer_module.cue_bonus("Bring these:\n* Barangay clearance", ["requirements"]) == bonus
+    assert answer_module.cue_bonus("Apply at the Business Permits and Licensing Office.", ["office"]) == bonus
+    assert answer_module.cue_bonus("Applicants must be at least 18 years old.", ["eligibility"]) == bonus
+    # One bonus per kind asked for, counted once each.
+    assert answer_module.cue_bonus("The fee is PHP 500 at the City Hall office.", ["fee", "office"]) == 2 * bonus
+    assert answer_module.cue_bonus("The fee is PHP 500.", []) == 0
+
+
+def test_answer_applies_the_cue_bonus_when_choosing_units(found, monkeypatch):
+    # Only five units are kept, so the cue decides which survive the cut. The sentence with
+    # the amount is the least similar one here, so without the bonus it is dropped.
+    found([passage("K005", "01.2 DTI business name registration",
+                   "Business name registration in Baguio is for a sole proprietorship.\n"
+                   "Business name registration in Baguio is done at the provincial office.\n"
+                   "Business name registration in Baguio is valid for five years.\n"
+                   "Business name registration in Baguio can be renewed online.\n"
+                   "Business name registration in Baguio is required before a permit.\n"
+                   "A city scope costs PHP 500.")])
+
+    monkeypatch.setattr(answer_module, "CUE_BONUS", 0.0)
+    without_cues, _, _ = answer("How much is business name registration in Baguio?")
+    monkeypatch.setattr(answer_module, "CUE_BONUS", 5.0)
+    with_cues, _, _ = answer("How much is business name registration in Baguio?")
+
+    assert "A city scope costs PHP 500." not in without_cues
+    assert "A city scope costs PHP 500." in with_cues
+
+
+def test_a_question_with_no_cue_is_unchanged(found, monkeypatch):
+    passages = [passage("K005", "01.2 DTI business name registration",
+                        "Business name registration in Baguio is done at the provincial office.\n"
+                        "Business name registration in Baguio costs PHP 500 for a city scope.")]
+
+    found(passages)
+    with_cues, _, _ = answer("Tell me about business name registration in Baguio")
+    monkeypatch.setattr(answer_module, "CUE_BONUS", 0.0)
+    found(passages)
+    without_cues, _, _ = answer("Tell me about business name registration in Baguio")
+
+    assert with_cues == without_cues
