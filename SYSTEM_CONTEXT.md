@@ -58,8 +58,8 @@ Knowledge base
    |        data/scraped_chunks.json
    |        Chroma collection: knowledge_base
    v
-Answer   First retrieved passage
-          Cleaned by generator.clean_context()
+Answer   Best sentences of the top three passages
+          Passages cleaned by clean.clean_context(), units scored with MiniLM
    |
    v
 Flask    Returns plain-text answer and sources
@@ -79,7 +79,7 @@ Browser  Displays answer, sources, and chat history
 6. `answer()` first checks whether the question matches a scoped penalty fact's subject or alias; if one does, it returns that fact's value with the source passage.
 7. Otherwise it calls retrieval, which combines Chroma vector similarity results and BM25 keyword results using reciprocal rank fusion, returning up to five passages.
 8. The topic checks run next: business wording keeps a question on topic, `ALWAYS_OFF_TOPIC` phrases give `off_topic` whatever the distance, and the remaining keywords apply only above `OFF_TOPIC_DISTANCE`.
-9. A passage beyond `ANSWER_DISTANCE`, a `08.3` not-covered passage, or no passage at all gives a no-match reply that names an office; otherwise the first passage is returned after `clean_context()`, with unique sources and kind `answer`.
+9. A passage beyond `ANSWER_DISTANCE`, a `08.3` not-covered passage, or no passage at all gives a no-match reply that names an office; otherwise `combine_best_units` builds the answer from the top three passages (see §7, Answer function), with the sources of the passages it used and kind `answer`.
 10. Flask returns a plain-text response, saves the bot message, saves sources only when kind is `answer`, and records the response time.
 11. The browser displays the response and reloads messages for the current conversation from `/messages`.
 
@@ -405,7 +405,7 @@ When the facts are valid, the build prints the count per attribute. The facts fi
 | `scrape.py` | Extracts and cleans content from source pages. |
 | `crawl.py` | Crawls approved sources and writes extracted passages to `scraped_chunks.json`. |
 | `evaluate.py` | Runs the project evaluation questions. |
-| `evaluate_retrieval.py` | Compares retrieval setups (BM25 only, vector only, hybrid, hybrid without the hand-checked preference) on `docs/testset.json` and writes `docs/evaluation_retrieval_results.md`. |
+| `evaluate_retrieval.py` | Compares retrieval setups (BM25 only, vector only, hybrid, hybrid without the hand-checked preference, hybrid + sentence selection) on `docs/testset.json` and writes `docs/evaluation_retrieval_results.md`. |
 | `facts.py` | Loads and validates `data/facts.json`; used by `build_index.py` and `answer.py`. |
 | `test_answer.py` | Tests the answer function. |
 | `test_app.py` | Tests Flask application behavior. |
@@ -464,7 +464,7 @@ The supported kinds are:
 - `no_match`: no sufficiently close or sufficiently relevant passage was found.
 - `off_topic`: a clearly unrelated question was recognized.
 
-When a scoped penalty fact matches its subject or alias and the question's location, the fact value is returned with its source passage. Otherwise, the first retrieved passage is cleaned using `clean_context()`. Hand-checked and extracted passages are one knowledge base: either can be the answer, and an extracted passage's source carries its URL. Sources are collected from the source documents and duplicate titles are excluded.
+When a scoped penalty fact matches its subject or alias and the question's location, the fact value is returned with its source passage. Otherwise the answer combines the best sentences of the top three passages (#54): each passage is cleaned with `clean_context()`, and its title line is dropped, except that the top passage's title heads the answer. The body is split into units, one sentence or one list (lead-in line plus its bullet or numbered items, never cut apart). Each unit is scored by cosine similarity of its MiniLM embedding (`retrieval.embeddings`, no new model) to the question's. Units at or above `DUPLICATE_SIMILARITY = 0.9` to one already kept are dropped; units under `MIN_UNIT_SIMILARITY = 0.25` are left out; at most `MAX_UNITS = 5` are kept, and the best unit of the top passage is always kept. They are joined by line breaks in passage rank, then original position, and every unit is word for word from a passage. Hand-checked and extracted passages are one knowledge base: either can be the answer, and an extracted passage's source carries its URL. Sources are the passages that had at least one unit chosen, with duplicate titles excluded.
 
 When no sufficiently relevant passage is found, the function returns a no-match reply that names the relevant office or the default DTI/DOLE/DSWD Cordillera offices, an empty sources list, and `no_match`.
 
@@ -545,6 +545,7 @@ CREATE TABLE IF NOT EXISTS conversations (
 | Top five passages | Allows retrieval to consider multiple relevant candidates while keeping the returned result set manageable. |
 | Hand-checked passage preference (`HAND_CHECKED_BONUS = 0.1`) | Without it, extracted pages crowded out the passage with the answer (issue #30, e.g. "TESDA STEP"). It stays until #52 measures whether it still helps once #50 leaves out news and story passages. |
 | Extractive answering | Returns a passage from the knowledge base instead of asking a language model to generate an answer. |
+| Sentence selection (#54) | One passage often holds only half of an answer (registration in one, fee in another). Picking sentences by MiniLM similarity combines them with no generative model and no new dependency; keeping each unit verbatim means nothing is invented. |
 | `clean_context()` | Removes unwanted labels and formatting from retrieved passage text before displaying it. |
 | `ANSWER_DISTANCE` | Keeps weak, uncovered matches from being shown as answers. |
 | Off-topic keywords | Handles clearly unrelated questions without blocking business questions containing words such as weather or packaging. |
@@ -595,7 +596,7 @@ Done. The collection has 1399 passages (301 hand-checked + 1098 extracted; 15 st
 
 | Test case | Expected behavior |
 |---|---|
-| A question with a relevant knowledge-base passage | Returns the first retrieved passage after cleaning. |
+| A question with relevant knowledge-base passages | Returns the best sentences of the top three passages, up to five units, with the sources of the passages used. |
 | A question matching a scoped penalty fact | Returns the fact value with its source passage. |
 | A question with no sufficiently close passage | Returns an office-specific no-match reply and no sources. |
 | A greeting such as "hello" | Returns an office-specific no-match reply and no sources. |
@@ -653,9 +654,9 @@ None of the 10 decline questions is declined. Re-run it after any change to retr
 
 ## 12. Known limitations
 
-- Answers are extractive. The system returns the first retrieved passage instead of combining multiple passages into a conversational answer.
+- Answers are extractive. The system joins the best sentences of the top three passages; it does not rewrite them into a conversational answer.
 - Weak matches beyond `ANSWER_DISTANCE` return a no-match reply that names an office.
-- The first retrieved passage may not contain every detail needed to answer a broad question.
+- `DUPLICATE_SIMILARITY` and `MIN_UNIT_SIMILARITY` were set by hand and have not been tuned on the real index.
 - Automatically extracted passages may be less relevant or less carefully reviewed than hand-checked passages.
 - The quality of the answer depends on the coverage and quality of the local knowledge base.
 - If a topic is missing from the knowledge base, the system returns an office-specific no-match reply.
