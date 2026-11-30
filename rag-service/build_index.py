@@ -24,6 +24,10 @@ STORY_RULES = [
     r"\bsays?[:,]",
     r"\bshares?\b",
     r"\bpress\s+release\b",
+    r"\badvisory\b",
+    r"\bannouncement\b",
+    r"\bcustomer\s+relations\s+management\s+unit\b",
+    r"\btemporarily\s+unavailable\b",
 ]
 OTHER_REGIONS = [
     "ncr", "national capital region", "region i", "region ii", "region iii",

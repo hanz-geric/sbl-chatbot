@@ -24,6 +24,19 @@ def test_success_story_is_left_out_but_faq_is_kept():
     assert not is_story_passage({"title": "Program FAQ", "text": "The application fee is PHP 500."})
 
 
+def test_sb_corp_advisory_is_left_out_but_loan_faq_is_kept():
+    assert is_story_passage({
+        "agency": "SB Corp",
+        "title": "ADVISORY: Customer Relations Management Unit",
+        "text": "The unit will be temporarily unavailable on August 25.",
+    })
+    assert not is_story_passage({
+        "agency": "SB Corp",
+        "title": "Loan FAQ",
+        "text": "Apply online at app.sbcorp.ph.",
+    })
+
+
 def test_last_checked_date_is_read():
     assert get_last_checked("Source: https://example.com (checked 2026-11-23)") == "2026-11-23"
 
