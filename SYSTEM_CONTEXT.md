@@ -85,7 +85,7 @@ Browser  Displays answer, sources, and chat history
 12. The browser displays the response and reloads messages for the current conversation from `/messages`.
 
 There is no agent, router model, answer-generation model, streaming loop, or web-search tool. The application does not call Ollama or Tavily.
-`answer()` labels a result as `answer`, `no_match`, or `off_topic`; only `answer` results save sources.
+`answer()` labels a result as `answer`, `no_match`, or `off_topic`; only `answer` results save sources. An `answer` result also carries up to `MAX_RELATED = 2` **related sources** (#56): passages the search found that the answer did not use, marked `related` in the saved JSON and shown with a "Related" badge, each with its URL when it has one. Every source carries the passage's last-checked date when it has one, normalised to `YYYY-MM-DD` by `iso_date()` so a fact's date and a passage's date read the same. A question with a time word (`TIME_WORDS`: latest, new, recent, this year, current, deadline, schedule, announcement, update, upcoming) gets one fixed line after the answer naming the office's current advisory, from `office_for()`, which is also what a no-match reply names.
 
 ---
 
@@ -484,9 +484,13 @@ A knowledge-base source has this structure:
 {
     "title": "...",
     "status": "VERIFIED",
-    "url": "https://..."
+    "url": "https://...",
+    "checked": "2026-11-24",
+    "related": true
 }
 ```
+
+`checked` is present when the passage or fact has a date, always as `YYYY-MM-DD`. `related` is present and `true` only for a passage the answer did not use (#56).
 
 Sources must come from knowledge-base document metadata. Do not create sources from generated or invented content.
 
