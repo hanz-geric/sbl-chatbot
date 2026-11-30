@@ -7,6 +7,8 @@ import pytest
 # gets a stub here and each test sets the results it should see.
 stub = ModuleType("retrieval")
 stub.search = lambda query: []
+stub.search_with_distance = lambda query: []
+stub.all_docs = []
 sys.modules["retrieval"] = stub
 
 import answer as answer_module
@@ -14,12 +16,15 @@ from answer import answer
 
 
 def passage(id, title, text, status="VERIFIED", url=""):
-    return SimpleNamespace(page_content=title + "\n" + text, metadata={"id": id, "title": title, "status": status, "url": url})
+    return SimpleNamespace(page_content=title + "\n" + text, metadata={"id": id, "title": title, "status": status, "url": url, "section": "", "agency": ""})
 
 
 @pytest.fixture
 def found(monkeypatch):
-    return lambda results: monkeypatch.setattr(answer_module, "search", lambda question: results)
+    def set_results(results):
+        monkeypatch.setattr(answer_module, "search", lambda question: results)
+        monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 0.5) for doc in results])
+    return set_results
 
 
 def test_nothing_found_gives_no_match_without_sources(found):
@@ -28,7 +33,83 @@ def test_nothing_found_gives_no_match_without_sources(found):
     text, sources, kind = answer("hello")
 
     assert kind == "no_match"
-    assert text == answer_module.NO_RESULTS_REPLY
+    assert "DTI, DOLE or DSWD Cordillera (CAR)" in text
+    assert sources == []
+
+
+def test_baguio_business_tax_penalty_uses_the_matching_fact_and_source(monkeypatch):
+    source = passage(
+        "K044",
+        "02.1A Official eBPLS portal (checked November 17, 2026) [VERIFIED]",
+        "Late business tax payments incur a surcharge.",
+    )
+    source.metadata["status"] = ""
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+
+    text, sources, kind = answer(
+        "What is the penalty for paying business tax late in Baguio?"
+    )
+
+    assert kind == "answer"
+    assert text == "Late business tax payment can incur a surcharge of up to 25% plus 2% interest per month."
+    assert sources == [
+        {
+            "title": "02.1A Official eBPLS portal (checked November 17, 2026) [VERIFIED]",
+            "status": "",
+            "url": "",
+        }
+    ]
+
+
+def test_baguio_penalty_fact_requires_the_local_scope(monkeypatch):
+    source = passage(
+        "K044",
+        "02.1A Official eBPLS portal",
+        "Late business tax payments incur a surcharge.",
+    )
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+
+    text, sources, kind = answer(
+        "What is the penalty for paying business tax late?"
+    )
+
+    assert kind == "no_match"
+    assert sources == []
+
+
+def test_business_tax_fact_does_not_match_late_permit_renewal(monkeypatch):
+    source = passage(
+        "K044",
+        "02.1A Official eBPLS portal",
+        "Late business tax payments incur a surcharge.",
+    )
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+
+    text, sources, kind = answer(
+        "What is the penalty for late business permit renewal in Baguio?"
+    )
+
+    assert kind == "no_match"
+    assert sources == []
+
+
+def test_bmbe_question_still_declines_at_the_answer_cutoff(monkeypatch):
+    doc = passage(
+        "K090",
+        "04.2 Barangay Micro Business Enterprise (BMBE)",
+        "A BMBE is a barangay micro business enterprise.",
+    )
+    doc.metadata["section"] = "04.2"
+    monkeypatch.setattr(
+        answer_module,
+        "search_with_distance",
+        lambda question: [(doc, 1.3729)],
+    )
+
+    text, sources, kind = answer("What is a BMBE and what are its benefits?")
+
+    assert kind == "no_match"
+    assert "SB Corporation" in text
     assert sources == []
 
 
@@ -72,3 +153,119 @@ def test_a_title_with_several_passages_is_listed_once(found):
     _, sources, _ = answer("How much is the DTI business name fee?")
 
     assert [source["title"] for source in sources] == ["01.2 DTI business name registration", "01.3 Renewal"]
+
+
+def test_passage_inside_answer_distance_gives_answer(monkeypatch):
+    doc = passage("K012", "01.2 DTI business name registration", "The fee is PHP 500.")
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 1.20)])
+
+    text, sources, kind = answer("How much is DTI registration?")
+
+    assert kind == "answer"
+    assert "PHP 500" in text
+    assert sources
+
+
+def test_passage_outside_answer_distance_names_agency(monkeypatch):
+    doc = passage("S00042", "Food program", "Nearby program information.")
+    doc.metadata["agency"] = "FDA"
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 1.50)])
+
+    text, sources, kind = answer("How much is a special FDA fee?")
+
+    assert kind == "no_match"
+    assert "FDA" in text
+    assert sources == []
+
+
+def test_no_passage_names_default_offices(monkeypatch):
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [])
+
+    text, sources, kind = answer("How much is a liquor license in La Trinidad?")
+
+    assert kind == "no_match"
+    assert "DTI, DOLE or DSWD Cordillera (CAR)" in text
+    assert sources == []
+
+
+def test_weather_question_is_off_topic(monkeypatch):
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [])
+
+    text, sources, kind = answer("What's the weather in Baguio?")
+
+    assert kind == "off_topic"
+    assert text == answer_module.OFF_TOPIC_REPLY
+    assert sources == []
+
+
+def test_weather_proof_packaging_question_is_not_off_topic(monkeypatch):
+    doc = passage("K012", "Packaging", "Use weather-proof packaging for products.")
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 1.10)])
+
+    text, _, kind = answer("How do I start a weather-proof packaging business?")
+
+    assert kind == "answer"
+
+
+def test_not_covered_passage_names_office(monkeypatch):
+    doc = passage("K132", "08.3 Topics not covered", "The item is not covered.")
+    doc.metadata["section"] = "08.3"
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 0.50)])
+
+    text, sources, kind = answer("How much is this covered fee?")
+
+    assert kind == "no_match"
+    assert "DTI, DOLE or DSWD Cordillera (CAR)" in text
+    assert sources == []
+
+
+@pytest.mark.parametrize("question", [
+    "so how long does it take",
+    "when will i receive notice",
+    "so when",
+    "tell me",
+])
+def test_vague_follow_up_does_not_retrieve_an_unrelated_passage(question, monkeypatch):
+    monkeypatch.setattr(
+        answer_module,
+        "search_with_distance",
+        lambda current: [("wrong passage", 0.30)],
+    )
+
+    text, sources, kind = answer(question)
+
+    assert kind == "no_match"
+    assert "DTI, DOLE or DSWD Cordillera (CAR)" in text
+    assert sources == []
+
+
+def test_tourist_spots_question_is_off_topic_even_with_a_close_passage(monkeypatch):
+    # On the real index this question matches the eBPLS "Where to apply" passage at 0.63,
+    # so the distance alone cannot decide it (#53, with the index from #50 and #51).
+    doc = passage("K045", "Where to apply", "Apply online through eBPLS at ebpls.baguio.gov.ph.")
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 0.63)])
+
+    for question in ["tourist spots in Baguio", "places to visit in Baguio"]:
+        text, sources, kind = answer(question)
+
+        assert kind == "off_topic", question
+        assert text == answer_module.OFF_TOPIC_REPLY
+        assert sources == []
+
+
+def test_a_permit_question_that_mentions_tourist_spots_is_still_answered(monkeypatch):
+    doc = passage("K047", "Documentary requirements", "A new business permit needs a barangay clearance.")
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 0.70)])
+
+    _, _, kind = answer("What permits do tourist spots need?")
+
+    assert kind == "answer"
+
+
+def test_a_question_about_cooking_food_to_sell_is_still_answered(monkeypatch):
+    doc = passage("K300", "Food businesses", "A food business needs an FDA licence to operate.")
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 0.80)])
+
+    _, _, kind = answer("Do I need a permit to cook and sell food at home?")
+
+    assert kind == "answer"

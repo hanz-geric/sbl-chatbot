@@ -97,6 +97,20 @@ def search(query):
     return fuse([rank(results), keyword_search(clean_query(query))])[:TOP_K]
 
 
+def search_with_distance(query):
+    results = vector_candidates(query)
+    if not results:
+        return []
+    distances = {doc.metadata["id"]: distance for doc, distance in results}
+    documents = fuse([rank(results), keyword_search(clean_query(query))])[:TOP_K]
+    return [(doc, distances.get(doc.metadata["id"], MAX_DISTANCE)) for doc in documents]
+
+
+def best_distance(query):
+    found = search_with_distance(query)
+    return found[0][1] if found else None
+
+
 stored = vector_store.get(include=["documents", "metadatas"])
 all_docs = [Document(page_content=text, metadata=metadata) for text, metadata in zip(stored["documents"], stored["metadatas"])]
 all_tokens = [tokenize(doc.page_content) for doc in all_docs]

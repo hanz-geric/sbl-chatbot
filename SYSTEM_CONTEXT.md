@@ -2,7 +2,7 @@
 
 Everything needed to build the whole system. Give this file to your AI agent together with #1 and your task issue (https://github.com/hanz-geric/sbl-chatbot/issues). If this file and an issue disagree, the issue wins; ask in the issue.
 
-This is our **Small Business and Livelihood Development Knowledge Assistant** project. It uses hybrid retrieval (vector search + BM25 keyword search) to find relevant passages from a local knowledge base. Answers are extractive: the system returns the first retrieved passage after cleaning it. It does not use an answer-generating model, an agent, or web search.
+This is our **Small Business and Livelihood Development Knowledge Assistant** project. It uses verified fact records for supported penalty questions and hybrid retrieval (vector search + BM25 keyword search) for other questions. Answers are extractive; it does not use an answer-generating model, an agent, or web search.
 
 ---
 
@@ -10,15 +10,15 @@ This is our **Small Business and Livelihood Development Knowledge Assistant** pr
 
 The **Small Business and Livelihood Development Knowledge Assistant** (University of Baguio group project) answers small business and livelihood questions for **Baguio City and Benguet**: DTI business name registration, Baguio City business permits (Mayor's Permit, eBPLS), BIR, livelihood and loan programs (DOLE DILP, SB Corp, DSWD, TESDA, Negosyo Centers).
 
-The system follows one path:
+The system follows this path:
 
 1. Accept the user's question.
-2. Search the local knowledge base using hybrid retrieval: vector similarity search with Chroma and BM25 keyword search.
-3. Combine the search rankings and return up to five passages.
-4. If a passage is found within `MAX_DISTANCE`, return the first retrieved passage after cleaning it with `clean_context`.
-5. Otherwise, return the fixed `NO_RESULTS_REPLY` with no sources.
+2. Check for a matching scoped penalty fact when the question matches its subject or alias, penalty intent, and applicable location.
+3. If no fact matches, search the local knowledge base using hybrid retrieval: vector similarity search with Chroma and BM25 keyword search.
+4. Combine the search rankings and return up to five passages.
+5. Apply the answer cutoff and return a matching passage, a no-match reply, or an off-topic reply.
 
-The public answer function is `answer(question)` in `answer.py`. It returns `(text, sources, kind)`. Sources come from retrieved knowledge-base passages, not generated text.
+The public answer function is `answer(question)` in `answer.py`. It returns `(text, sources, kind)`. Sources come from the fact's source passage or retrieved knowledge-base passages, not generated text.
 
 ### Ground rules of the product
 
@@ -76,14 +76,15 @@ Browser  Displays answer, sources, and chat history
 3. The browser sends the question to `POST /ask`.
 4. `app.py` validates the input and creates the conversation row on the first question.
 5. `app.py` saves the user message under the current conversation id and calls `answer(question)`.
-6. `answer()` calls `retrieval.search(question)`.
-7. Retrieval combines Chroma vector similarity results and BM25 keyword results using reciprocal rank fusion, returning up to five passages.
-8. If no passage is within `MAX_DISTANCE`, `answer()` returns `NO_RESULTS_REPLY`, no sources, and kind `no_match`.
-9. Otherwise, it returns the first retrieved passage after `clean_context()`, along with unique sources and kind `answer`.
+6. `answer()` first checks whether the question matches a scoped penalty fact's subject or alias; if one does, it returns that fact's value with the source passage.
+7. Otherwise it calls retrieval, which combines Chroma vector similarity results and BM25 keyword results using reciprocal rank fusion, returning up to five passages.
+8. The topic checks run next: business wording keeps a question on topic, `ALWAYS_OFF_TOPIC` phrases give `off_topic` whatever the distance, and the remaining keywords apply only above `OFF_TOPIC_DISTANCE`.
+9. A passage beyond `ANSWER_DISTANCE`, a `08.3` not-covered passage, or no passage at all gives a no-match reply that names an office; otherwise the first passage is returned after `clean_context()`, with unique sources and kind `answer`.
 10. Flask returns a plain-text response, saves the bot message, saves sources only when kind is `answer`, and records the response time.
 11. The browser displays the response and reloads messages for the current conversation from `/messages`.
 
 There is no agent, router model, answer-generation model, streaming loop, or web-search tool. The application does not call Ollama or Tavily.
+`answer()` labels a result as `answer`, `no_match`, or `off_topic`; only `answer` results save sources.
 
 ---
 
@@ -96,7 +97,7 @@ There is no agent, router model, answer-generation model, streaming loop, or web
 | Embeddings | `sentence-transformers/all-MiniLM-L6-v2` through `HuggingFaceEmbeddings` |
 | Vector store | Chroma, folder `rag-service/chroma_db/`, collection `knowledge_base` |
 | Retrieval | Hybrid retrieval: Chroma vector similarity search + BM25 keyword search, combined using reciprocal rank fusion |
-| Answering | Extractive answers using the first retrieved passage; no LLM generation |
+| Answering | Scoped penalty facts or the first retrieved passage; no LLM generation |
 | Chat history | SQLite file `rag-service/chat.db`, created by `app.py` |
 | Site URL | http://127.0.0.1:5000/ |
 
@@ -356,7 +357,7 @@ Done. The collection has 1399 passages (301 hand-checked + 1098 extracted; 15 st
 
 ### Facts: `rag-service/data/facts.json`
 
-Exact values (fees, requirements, offices) are stored as **facts**, not as answers to particular questions (#58). Each fact is a record that points back to the passage it came from:
+Exact values (fees, requirements, offices, and penalties) are stored as **facts**, not as answers to particular questions (#58). Each fact is a record that points back to the passage it came from:
 
 ```json
 {
@@ -384,7 +385,7 @@ Exact values (fees, requirements, offices) are stored as **facts**, not as answe
 - `checked` is not a date
 - an `id` is repeated, or two facts share the same `entity` + `attribute` + `scope`
 
-When the facts are valid, the build prints the count per attribute. The facts file currently contains 79 facts across 25 common entities (`eligibility 11, fee 18, how_to_apply 17, office 15, penalty 2, processing_time 1, requirements 12, validity 3`). #60 uses these facts in answers.
+When the facts are valid, the build prints the count per attribute. The facts file currently contains 79 facts across 25 common entities (`eligibility 11, fee 18, how_to_apply 17, office 15, penalty 2, processing_time 1, requirements 12, validity 3`). Answers use scoped penalty facts when the question matches the fact's subject or alias and its location; the other attributes are not used to answer yet, which is #60.
 
 ---
 
@@ -394,7 +395,7 @@ When the facts are valid, the build prints the count per attribute. The facts fi
 |---|---|
 | `build_index.py` | Loads hand-checked and extracted passages, cleans them, leaves out stories and other-region passages, reports flagged passages and conflicting amounts, checks `data/facts.json`, embeds what remains, and builds the Chroma collection. |
 | `retrieval.py` | Performs Chroma vector search and BM25 keyword search, ranks the results, and combines them using reciprocal rank fusion. |
-| `answer.py` | Public answer function. Calls retrieval, returns the first cleaned passage, sources, and answer kind. |
+| `answer.py` | Public answer function. Checks scoped penalty facts, then retrieval; returns the fact or first cleaned passage, sources, and answer kind. |
 | `clean.py` | Contains `clean_context()`, the one place that strips team notes from a passage. Used by `build_index.py` and `answer.py`. |
 | `generator.py` | Contains `OFF_TOPIC_REPLY` and `NO_RESULTS_REPLY`. It does not generate answers using an LLM. |
 | `app.py` | Flask application, request validation, SQLite chat history, and HTTP routes. |
@@ -404,7 +405,7 @@ When the facts are valid, the build prints the count per attribute. The facts fi
 | `crawl.py` | Crawls approved sources and writes extracted passages to `scraped_chunks.json`. |
 | `evaluate.py` | Runs the project evaluation questions. |
 | `evaluate_retrieval.py` | Compares retrieval setups (BM25 only, vector only, hybrid, hybrid without the hand-checked preference) on `docs/testset.json` and writes `docs/evaluation_retrieval_results.md`. |
-| `facts.py` | Loads `data/facts.json` and checks every fact (`check_facts`, `count_by_attribute`); called by `build_index.py`. |
+| `facts.py` | Loads and validates `data/facts.json`; used by `build_index.py` and `answer.py`. |
 | `test_answer.py` | Tests the answer function. |
 | `test_app.py` | Tests Flask application behavior. |
 | `test_evaluate_retrieval.py` | Tests the hit@1/hit@3 calculation. |
@@ -426,6 +427,8 @@ When the facts are valid, the build prints the count per attribute. The facts fi
 - `BM25_B`: 0.75
 - `RRF_K`: 60
 - `MAX_DISTANCE`: 1.4
+- `ANSWER_DISTANCE`: 1.29
+- `OFF_TOPIC_DISTANCE`: 1.0
 
 The retrieval process:
 
@@ -438,7 +441,7 @@ The retrieval process:
 
 The phrase identifying Baguio City and Benguet is normalized before retrieval because the knowledge base already focuses on that region.
 
-If no vector result is within `MAX_DISTANCE`, retrieval returns an empty list, so greetings, thanks, small talk and gibberish get `NO_RESULTS_REPLY` without sources (issue #42). Every test-set question has a passage closer than 1.29, and those messages are all further than 1.52 (checked November 24, 2026). Re-check after big knowledge base changes or a new embedding model. Some off-topic questions (cooking, tourist spots) still fall inside the cutoff; #53 handles them.
+If no vector result is within `MAX_DISTANCE`, retrieval returns an empty list, so greetings, thanks, small talk and gibberish get `NO_RESULTS_REPLY` without sources (issue #42). Every test-set question has a passage closer than 1.29, and those messages are all further than 1.52 (checked November 24, 2026). Re-check after big knowledge base changes or a new embedding model. Off-topic questions that fall inside the cutoff are handled by the topic checks in `answer.py` (#53), not by distance.
 
 ### Answer function
 
@@ -457,11 +460,15 @@ It returns a three-item tuple:
 The supported kinds are:
 
 - `answer`: a retrieved passage was found and returned.
-- `no_match`: no sufficiently close passage was found.
+- `no_match`: no sufficiently close or sufficiently relevant passage was found.
+- `off_topic`: a clearly unrelated question was recognized.
 
-When a passage is found, the first retrieved passage is cleaned using `clean_context()`. Hand-checked and extracted passages are one knowledge base: either can be the answer, and an extracted passage's source carries its URL. Sources are collected from the retrieved documents and duplicate titles are excluded.
+When a scoped penalty fact matches its subject or alias and the question's location, the fact value is returned with its source passage. Otherwise, the first retrieved passage is cleaned using `clean_context()`. Hand-checked and extracted passages are one knowledge base: either can be the answer, and an extracted passage's source carries its URL. Sources are collected from the source documents and duplicate titles are excluded.
 
-When no passage is found, the function returns `NO_RESULTS_REPLY`, an empty sources list, and `no_match`.
+When no sufficiently relevant passage is found, the function returns a no-match reply that names the relevant office or the default DTI/DOLE/DSWD Cordillera offices, an empty sources list, and `no_match`.
+
+`ANSWER_DISTANCE = 1.29` is the answer cutoff. It was checked against `docs/testset.json` on 2026-11-30: 49 of 50 hybrid answer questions were inside the value; T36 was outside at 1.3729 (its vector result was 1.2871). Topic checks run in this order, because distance alone cannot decide: a question carrying business wording (`BUSINESS_WORDS`: business, livelihood, permit, licence, registration, requirements, fees, packaging, weather-proof) is never off-topic, so "What permits do tourist spots need?" is answered; a question matching `ALWAYS_OFF_TOPIC` (tourist spots, places to visit, capital of, NBA, football, joke) is off-topic however close the best passage is, because the knowledge base covers tourism businesses and "tourist spots in Baguio" matches a permit passage at 0.63; otherwise the shorter `OFF_TOPIC_KEYWORDS` list (weather, recipe, cook, sports, country) applies only when the best distance is above `OFF_TOPIC_DISTANCE = 1.0`, so a question about cooking food to sell is still answered.
+Very short context-dependent follow-ups such as "how long," "when," "tell me," "so when," and "when will I receive notice" return `no_match` instead of borrowing an unrelated passage. They require conversation-context handling that is outside the current issue.
 
 ### Source format
 
@@ -477,7 +484,7 @@ A knowledge-base source has this structure:
 }
 ```
 
-Sources must come from retrieved document metadata. Do not create sources from generated or invented content.
+Sources must come from knowledge-base document metadata. Do not create sources from generated or invented content.
 
 ### Fixed replies
 
@@ -487,7 +494,7 @@ OFF_TOPIC_REPLY = "I can only help with small business and livelihood questions 
 NO_RESULTS_REPLY = "I can help with small business and livelihood questions for Baguio City and Benguet, such as registering a business, permits, loans and training. What would you like to know?"
 ```
 
-The current extractive answer flow uses `NO_RESULTS_REPLY` when retrieval finds no sufficiently close passage.
+`NO_RESULTS_REPLY` remains defined in `generator.py`, but the current answer flow uses an office-specific no-match reply when no sufficiently relevant passage is found.
 
 ---
 
@@ -538,6 +545,8 @@ CREATE TABLE IF NOT EXISTS conversations (
 | Hand-checked passage preference (`HAND_CHECKED_BONUS = 0.1`) | Without it, extracted pages crowded out the passage with the answer (issue #30, e.g. "TESDA STEP"). It stays until #52 measures whether it still helps once #50 leaves out news and story passages. |
 | Extractive answering | Returns a passage from the knowledge base instead of asking a language model to generate an answer. |
 | `clean_context()` | Removes unwanted labels and formatting from retrieved passage text before displaying it. |
+| `ANSWER_DISTANCE` | Keeps weak, uncovered matches from being shown as answers. |
+| Off-topic keywords | Handles clearly unrelated questions without blocking business questions containing words such as weather or packaging. |
 | Sources from retrieved documents | Prevents the system from inventing source references. |
 | Flask + Jinja + SQLite | Keeps the local application simple and uses one Python-based server. |
 | Flask on `127.0.0.1` | Runs the application locally on the team member's computer. |
@@ -586,9 +595,10 @@ Done. The collection has 1399 passages (301 hand-checked + 1098 extracted; 15 st
 | Test case | Expected behavior |
 |---|---|
 | A question with a relevant knowledge-base passage | Returns the first retrieved passage after cleaning. |
-| A question with no sufficiently close passage | Returns `NO_RESULTS_REPLY` and no sources. |
-| A greeting such as "hello" | Returns `NO_RESULTS_REPLY` and no sources. |
-| Gibberish or unrelated text | Returns `NO_RESULTS_REPLY` and no sources. |
+| A question matching a scoped penalty fact | Returns the fact value with its source passage. |
+| A question with no sufficiently close passage | Returns an office-specific no-match reply and no sources. |
+| A greeting such as "hello" | Returns an office-specific no-match reply and no sources. |
+| A clearly unrelated question | Returns `OFF_TOPIC_REPLY` and no sources. |
 | A relevant business registration question | Returns a matching passage and its sources when available. |
 | A question about a fee not covered by the knowledge base | Does not invent a fee. |
 | A question about a loan or livelihood program | Uses the retrieved knowledge-base passage if a sufficiently close match exists. |
@@ -643,14 +653,15 @@ None of the 10 decline questions is declined. Re-run it after any change to retr
 ## 12. Known limitations
 
 - Answers are extractive. The system returns the first retrieved passage instead of combining multiple passages into a conversational answer.
+- Weak matches beyond `ANSWER_DISTANCE` return a no-match reply that names an office.
 - The first retrieved passage may not contain every detail needed to answer a broad question.
 - Automatically extracted passages may be less relevant or less carefully reviewed than hand-checked passages.
 - The quality of the answer depends on the coverage and quality of the local knowledge base.
-- If a topic is missing from the knowledge base, the system returns the fixed no-results reply.
+- If a topic is missing from the knowledge base, the system returns an office-specific no-match reply.
 - The embedding model and Chroma index require local disk space.
 - Starting the app takes several seconds because `retrieval.py` loads the embedding model and the index on import.
 - Passages written as Markdown tables (e.g. the DTI fee table) show as raw `|` text; `format_answer` only handles bold and bullets.
-- Some off-topic questions (cooking, tourist spots) still get a business passage; #53 adds the answer cutoff.
+- Off-topic questions are declined by the topic checks in `answer.py` (#53), since many fall inside `MAX_DISTANCE`.
 - The application runs locally and does not provide live updates from government websites.
 - The knowledge base must be updated and re-indexed when new information is added.
 
@@ -662,11 +673,12 @@ See GitHub issue #1 for the project build order and development instructions.
 
 For Issue #49, the active answering architecture is:
 
-1. `retrieval.py` searches the local knowledge base.
-2. `answer.py` returns the first retrieved passage or the fixed no-results reply.
-3. `app.py` handles the browser request and saves chat history.
-4. `ask.py` provides a terminal interface.
-5. Unit tests verify the answer, application, retrieval, and scraping behavior.
-6. `evaluate_retrieval.py` (#52) measures which retrieval setup puts the right passage first. Run it after each round that changes retrieval or the knowledge base.
+1. `answer.py` checks for a matching scoped penalty fact.
+2. If no fact matches, `retrieval.py` searches the local knowledge base.
+3. `answer.py` returns the fact or first retrieved passage, or an office-specific no-match/off-topic reply.
+4. `app.py` handles the browser request and saves chat history.
+5. `ask.py` provides a terminal interface.
+6. Unit tests verify the answer, application, retrieval, and scraping behavior.
+7. `evaluate_retrieval.py` (#52) measures which retrieval setup puts the right passage first. Run it after each round that changes retrieval or the knowledge base.
 
 The current architecture does not use an agent, router, LLM answer generator, or web-search tool.

@@ -89,3 +89,10 @@ def test_search_still_finds_passages_for_the_weakest_real_questions():
         "magkano magpa register ng business bossing?",
     ]:
         assert retrieval.search(question) != [], question
+
+
+def test_search_with_distance_keeps_search_order_and_returns_distance():
+    found = retrieval.search_with_distance("How much does DTI business name registration cost?")
+
+    assert found
+    assert [doc.metadata["id"] for doc, _ in found] == [doc.metadata["id"] for doc in retrieval.search("How much does DTI business name registration cost?")]
