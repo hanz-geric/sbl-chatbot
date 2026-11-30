@@ -79,9 +79,10 @@ Browser  Displays answer, sources, and chat history
 6. `answer()` first checks whether the question matches a scoped penalty fact's subject or alias; if one does, it returns that fact's value with the source passage.
 7. Otherwise it calls retrieval, which combines Chroma vector similarity results and BM25 keyword results using reciprocal rank fusion, returning up to five passages.
 8. The topic checks run next: business wording keeps a question on topic, `ALWAYS_OFF_TOPIC` phrases give `off_topic` whatever the distance, and the remaining keywords apply only above `OFF_TOPIC_DISTANCE`.
-9. A passage beyond `ANSWER_DISTANCE`, a `08.3` not-covered passage, or no passage at all gives a no-match reply that names an office; otherwise `combine_best_units` builds the answer from the top three passages (see §7, Answer function), with the sources of the passages it used and kind `answer`.
-10. Flask returns a plain-text response, saves the bot message, saves sources only when kind is `answer`, and records the response time.
-11. The browser displays the response and reloads messages for the current conversation from `/messages`.
+9. If the question is not off-topic, `facts.fact_answer()` tries the facts (#60): it finds the entity and attribute named in the question and fills a fixed sentence frame with the value from `facts.json`, with the fact's source passage and `checked` date. If it returns `None`, the passages answer as below.
+10. A passage beyond `ANSWER_DISTANCE`, a `08.3` not-covered passage, or no passage at all gives a no-match reply that names an office; otherwise `combine_best_units` builds the answer from the top three passages (see §7, Answer function), with the sources of the passages it used and kind `answer`.
+11. Flask returns a plain-text response, saves the bot message, saves sources only when kind is `answer`, and records the response time.
+12. The browser displays the response and reloads messages for the current conversation from `/messages`.
 
 There is no agent, router model, answer-generation model, streaming loop, or web-search tool. The application does not call Ollama or Tavily.
 `answer()` labels a result as `answer`, `no_match`, or `off_topic`; only `answer` results save sources.
@@ -386,7 +387,7 @@ Exact values (fees, requirements, offices, and penalties) are stored as **facts*
 - `checked` is not a date
 - an `id` is repeated, or two facts share the same `entity` + `attribute` + `scope`
 
-When the facts are valid, the build prints the count per attribute. The facts file currently contains 79 facts across 25 common entities (`eligibility 11, fee 18, how_to_apply 17, office 15, penalty 2, processing_time 1, requirements 12, validity 3`). Answers use scoped penalty facts when the question matches the fact's subject or alias and its location; the other attributes are not used to answer yet, which is #60.
+When the facts are valid, the build prints the count per attribute. The facts file currently contains 79 facts across 25 common entities (`eligibility 11, fee 18, how_to_apply 17, office 15, penalty 2, processing_time 1, requirements 12, validity 3`). Answers use scoped penalty facts when the question matches the fact's subject or alias and its location; `facts.fact_answer()` (#60) answers with the other attributes too, see §9.
 
 ---
 
@@ -405,8 +406,8 @@ When the facts are valid, the build prints the count per attribute. The facts fi
 | `scrape.py` | Extracts and cleans content from source pages. |
 | `crawl.py` | Crawls approved sources and writes extracted passages to `scraped_chunks.json`. |
 | `evaluate.py` | Runs the project evaluation questions. |
-| `evaluate_retrieval.py` | Compares retrieval setups (BM25 only, vector only, hybrid, hybrid without the hand-checked preference, hybrid + sentence selection) on `docs/testset.json` and writes `docs/evaluation_retrieval_results.md`. |
-| `facts.py` | Loads and validates `data/facts.json`; used by `build_index.py` and `answer.py`. |
+| `evaluate_retrieval.py` | Compares retrieval setups (BM25 only, vector only, hybrid, hybrid without the hand-checked preference) on `docs/testset.json` and writes `docs/evaluation_retrieval_results.md`. Sentence selection is not a setup here: it changes the answer text, not the passage ranking, so it cannot move hit@1 (#54 review). |
+| `facts.py` | Loads and validates `data/facts.json` (`build_index.py`) and answers from it (`fact_answer`, used by `answer.py`): entity and attribute matching, scope choice, sentence frames. `ATTRIBUTE_WORDS` is the keyword list #55 should import. |
 | `test_answer.py` | Tests the answer function. |
 | `test_app.py` | Tests Flask application behavior. |
 | `test_evaluate_retrieval.py` | Tests the hit@1/hit@3 calculation. |
@@ -464,7 +465,9 @@ The supported kinds are:
 - `no_match`: no sufficiently close or sufficiently relevant passage was found.
 - `off_topic`: a clearly unrelated question was recognized.
 
-When a scoped penalty fact matches its subject or alias and the question's location, the fact value is returned with its source passage. Otherwise the answer combines the best sentences of the top three passages (#54): each passage is cleaned with `clean_context()`, and its title line is dropped, except that the top passage's title heads the answer. The body is split into units, one sentence or one list (lead-in line plus its bullet or numbered items, never cut apart). Each unit is scored by cosine similarity of its MiniLM embedding (`retrieval.embeddings`, no new model) to the question's. Units at or above `DUPLICATE_SIMILARITY = 0.9` to one already kept are dropped; units under `MIN_UNIT_SIMILARITY = 0.25` are left out; at most `MAX_UNITS = 5` are kept, and the best unit of the top passage is always kept. They are joined by line breaks in passage rank, then original position, and every unit is word for word from a passage. Hand-checked and extracted passages are one knowledge base: either can be the answer, and an extracted passage's source carries its URL. Sources are the passages that had at least one unit chosen, with duplicate titles excluded.
+After the topic checks, `facts.fact_answer()` answers from facts.json when the question names a known entity (whole-word match on `entity` or `aliases`, longest match wins, several entities allowed) and an attribute (`ATTRIBUTE_WORDS`; no attribute word gives the fee, office and requirements facts that exist). A yes/no question and a descriptive one ("what is", "benefits") go to the passages, because facts hold values and not prose. The scope must cover the place named (`SCOPES_FOR_PLACE`), so a sibling LGU's fact is never used; penalties are left to `answer_from_penalty_fact()`, which checks that the question names what the value is about. Frames are fixed (`Fee for X: value.`; requirements become a bullet list); each source carries the fact's `checked` date. If any part of the question has no fact, the whole question goes to the passages.
+
+When a scoped penalty fact matches its subject or alias and the question's location, the fact value is returned with its source passage. Otherwise the answer combines the best units of the top three passages (#54): each passage is cleaned with `clean_context()`, and its title line is dropped, except that the top passage's title heads the answer. The body is split into units, where a unit is one sentence, or one block that only means something whole — a list with its lead-in, a table with its lead-in, or a `**...?**` heading with the lines answering it. Each unit is scored by cosine similarity of its MiniLM embedding (`retrieval.embeddings`, no new model) to the question's. Units at or above `DUPLICATE_SIMILARITY = 0.9` to one already kept are dropped; units under `MIN_UNIT_SIMILARITY = 0.25` are left out; a unit from a passage below the top one is used only when `same_topic()` says the two passages share a topic group, so a number never moves between agencies; at most `MAX_UNITS = 5` are kept, and the best unit of the top passage is always kept. They are joined by line breaks in passage rank, then original position, and every unit is word for word from a passage. Hand-checked and extracted passages are one knowledge base: either can be the answer, and an extracted passage's source carries its URL. Sources are the passages that had at least one unit chosen, with duplicate titles excluded.
 
 When no sufficiently relevant passage is found, the function returns a no-match reply that names the relevant office or the default DTI/DOLE/DSWD Cordillera offices, an empty sources list, and `no_match`.
 
@@ -545,7 +548,8 @@ CREATE TABLE IF NOT EXISTS conversations (
 | Top five passages | Allows retrieval to consider multiple relevant candidates while keeping the returned result set manageable. |
 | Hand-checked passage preference (`HAND_CHECKED_BONUS = 0.1`) | Without it, extracted pages crowded out the passage with the answer (issue #30, e.g. "TESDA STEP"). It stays until #52 measures whether it still helps once #50 leaves out news and story passages. |
 | Extractive answering | Returns a passage from the knowledge base instead of asking a language model to generate an answer. |
-| Sentence selection (#54) | One passage often holds only half of an answer (registration in one, fee in another). Picking sentences by MiniLM similarity combines them with no generative model and no new dependency; keeping each unit verbatim means nothing is invented. |
+| Answer from facts (#60) | An exact fee or office should come from one fact record with its source and date, not from a sentence picked out of a passage that may sit next to another program's number. Only the sentence frames are fixed (the instructor approved this); every value is read from `facts.json`. If the facts don't cover the question, or the question asks for an explanation ("what is", "benefits"), the passages answer. |
+| Sentence selection (#54) | One passage often holds only half of an answer (registration in one, fee in another). Picking units by MiniLM similarity combines them with no generative model and no new dependency; keeping each unit verbatim means nothing is invented, and a table, a list and a question with its answer are never cut apart. |
 | `clean_context()` | Removes unwanted labels and formatting from retrieved passage text before displaying it. |
 | `ANSWER_DISTANCE` | Keeps weak, uncovered matches from being shown as answers. |
 | Off-topic keywords | Handles clearly unrelated questions without blocking business questions containing words such as weather or packaging. |

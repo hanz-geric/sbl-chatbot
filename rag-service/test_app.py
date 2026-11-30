@@ -451,3 +451,13 @@ def test_page_has_the_sidebar_and_phone_menu_button(client):
     assert 'id="chatList"' in html
     assert 'id="menuButton"' in html
     assert "confirm(" in html
+
+
+def test_a_fact_source_shows_the_date_it_was_checked(client):
+    with client.session_transaction() as state:
+        state["sid"] = "owner-a"
+        state["chat"] = "owner-a"
+    sources = [{"title": "01.2 DTI", "status": "VERIFIED", "url": "", "checked": "2026-11-29"}]
+    app.save_message("owner-a", "bot", "The fee is PHP 500.", json.dumps(sources))
+
+    assert "(checked 2026-11-29)" in client.get("/messages").get_data(as_text=True)

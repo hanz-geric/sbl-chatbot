@@ -38,6 +38,20 @@ def passage(id, title, text, status="VERIFIED", url="", section=""):
     return SimpleNamespace(page_content=title + "\n" + text, metadata={"id": id, "title": title, "status": status, "url": url, "section": section, "agency": ""})
 
 
+real_fact_answer = answer_module.facts.fact_answer
+
+
+@pytest.fixture(autouse=True)
+def no_fact_answers(monkeypatch):
+    # These tests are about passages; the real facts.json would answer many of their questions.
+    monkeypatch.setattr(answer_module.facts, "fact_answer", lambda *args, **kwargs: None)
+
+
+@pytest.fixture
+def facts_on(monkeypatch):
+    monkeypatch.setattr(answer_module.facts, "fact_answer", real_fact_answer)
+
+
 @pytest.fixture
 def found(monkeypatch):
     def set_results(results):
@@ -394,3 +408,80 @@ def test_an_empty_top_passage_does_not_raise(found):
     text, _, kind = answer("What happens after five years?")
 
     assert kind == "answer"
+
+
+def fact_record(**changes):
+    record = {"id": "F001", "entity": "DTI business name registration", "aliases": ["DTI business name"], "attribute": "fee",
+              "value": "PHP 500 for a city scope", "scope": "nationwide", "source_id": "K012", "checked": "2026-11-29"}
+    record.update(changes)
+    return record
+
+
+def test_a_fee_question_gets_the_fact_answer_with_its_source_and_date(monkeypatch, facts_on):
+    source = passage("K012", "01.2 DTI business name registration", "The fee is PHP 500 for a city scope.")
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record()])
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(passage("K013", "01.3 Renewal", "Register again every five years."), 0.6)])
+
+    text, sources, kind = answer("How much is DTI business name registration?")
+
+    assert kind == "answer"
+    assert text == "Fee for DTI business name registration: PHP 500 for a city scope."
+    assert sources == [{"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": "", "checked": "2026-11-29"}]
+
+
+def test_a_question_the_facts_do_not_cover_gets_the_passage_answer(monkeypatch, facts_on):
+    monkeypatch.setattr(answer_module, "all_docs", [passage("K012", "01.2 DTI", "x")])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record()])
+    monkeypatch.setattr(answer_module, "search_with_distance",
+                        lambda question: [(passage("K013", "01.3 Renewal", "Register again every five years."), 0.6)])
+
+    text, sources, kind = answer("How often do I renew a liquor licence?")
+
+    assert kind == "answer"
+    assert text == "Renewal\nRegister again every five years."
+    assert [source["title"] for source in sources] == ["01.3 Renewal"]
+
+
+def test_an_off_topic_question_never_gets_a_fact_answer(monkeypatch, facts_on):
+    monkeypatch.setattr(answer_module, "all_docs", [passage("K012", "01.2 NBA", "x")])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record(entity="NBA", aliases=["NBA"], attribute="office", value="New York")])
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(passage("K013", "01.3 Renewal", "x"), 0.9)])
+
+    text, sources, kind = answer("Where is the NBA office?")
+
+    assert kind == "off_topic"
+    assert text == answer_module.OFF_TOPIC_REPLY
+    assert sources == []
+
+
+def test_a_fact_whose_source_is_not_in_the_index_falls_back_to_the_passage(monkeypatch, facts_on):
+    # A fresh clone has no chroma_db, so all_docs is empty until build_index.py runs. The facts
+    # path must not raise there: /ask has no error handling and the user would get a 500.
+    monkeypatch.setattr(answer_module, "all_docs", [])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record()])
+    monkeypatch.setattr(answer_module, "search_with_distance",
+                        lambda question: [(passage("K013", "01.3 Renewal", "Register again every five years."), 0.6)])
+
+    text, sources, kind = answer("How much is DTI business name registration?")
+
+    assert kind == "answer"
+    assert text == "Renewal\nRegister again every five years."
+
+
+def test_the_real_facts_do_not_take_over_a_yes_no_question(monkeypatch, facts_on):
+    # The other tests in this file stub the facts path out, so nothing here exercised answer()
+    # against the real data/facts.json. This question is answered by a passage, and the facts
+    # must not preempt it with a list of requirements (#60 review).
+    import facts as facts_module
+
+    online = passage("K058", "02.8 Common questions - business permits",
+                     "**I only sell online from home. Do I still need a business permit in Baguio?**\nYes.")
+    monkeypatch.setattr(answer_module, "all_docs", [online])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", facts_module.load_facts())
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(online, 0.6)])
+
+    text, _, kind = answer("Do I need a business permit for an online store?")
+
+    assert kind == "answer"
+    assert "I only sell online from home" in text

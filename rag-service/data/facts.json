@@ -2,7 +2,7 @@
   {
     "id": "F001",
     "entity": "DTI business name registration",
-    "aliases": ["DTI business name", "business name registration", "BNRS"],
+    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS"],
     "attribute": "fee",
     "value": "PHP 500 (city/municipality scope) plus PHP 30 documentary stamp tax; PHP 200 barangay, PHP 1,000 regional, PHP 2,000 national, each plus PHP 30",
     "scope": "nationwide",
@@ -12,7 +12,7 @@
   {
     "id": "F002",
     "entity": "DTI business name registration",
-    "aliases": ["DTI business name", "business name registration", "BNRS"],
+    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS"],
     "attribute": "validity",
     "value": "Valid for 5 years from the date of registration",
     "scope": "nationwide",
@@ -32,7 +32,7 @@
   {
     "id": "F004",
     "entity": "DTI business name registration",
-    "aliases": ["DTI business name", "business name registration", "BNRS"],
+    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS"],
     "attribute": "eligibility",
     "value": "Any Filipino at least 18 years old can register. Foreign nationals authorized to do business in the Philippines may also register.",
     "scope": "nationwide",
@@ -42,7 +42,7 @@
   {
     "id": "F005",
     "entity": "DTI business name registration",
-    "aliases": ["DTI business name", "business name registration", "BNRS"],
+    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS"],
     "attribute": "how_to_apply",
     "value": "Register online through BNRS at https://bnrs.dti.gov.ph. DTI regional and provincial offices and Negosyo Centers can assist with online applications.",
     "scope": "nationwide",
