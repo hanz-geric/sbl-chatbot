@@ -34,8 +34,8 @@ import answer as answer_module
 from answer import answer
 
 
-def passage(id, title, text, status="VERIFIED", url=""):
-    return SimpleNamespace(page_content=title + "\n" + text, metadata={"id": id, "title": title, "status": status, "url": url, "section": "", "agency": ""})
+def passage(id, title, text, status="VERIFIED", url="", section=""):
+    return SimpleNamespace(page_content=title + "\n" + text, metadata={"id": id, "title": title, "status": status, "url": url, "section": section, "agency": ""})
 
 
 @pytest.fixture
@@ -354,3 +354,43 @@ def test_sources_list_only_the_passages_used(found):
     titles = [source["title"] for source in sources]
     assert "01.2 DTI registration" in titles
     assert "01.4 Unrelated" not in titles
+
+
+FEE_TABLE = passage("K005", "01.2 DTI Business Name Registration > How much it costs",
+                    "How much DTI business name registration costs depends on the territorial scope chosen:\n"
+                    "| Territorial scope | Registration fee | Plus documentary stamp tax |\n"
+                    "|---|---|---|\n"
+                    "| Barangay | PHP 200 | PHP 30 |\n"
+                    "| City or municipality | PHP 500 | PHP 30 |\n"
+                    "| Regional | PHP 1,000 | PHP 30 |\n"
+                    "| National | PHP 2,000 | PHP 30 |")
+
+
+def test_a_table_keeps_all_of_its_rows(found):
+    found([FEE_TABLE, passage("K006", "01.3 Renewal", "A registration is valid for five years.")])
+
+    text, _, _ = answer("How much is the DTI business name registration fee?")
+
+    for amount in ["PHP 200", "PHP 500", "PHP 1,000", "PHP 2,000"]:
+        assert amount in text, amount
+
+
+def test_a_question_heading_keeps_the_answer_under_it(found):
+    faq = passage("K058", "01.9 Common Questions", section="01.9", text=
+                  "**Do I still pay the PHP 500 annual BIR registration fee?**\n"
+                  "No. BIR stopped collecting it effective January 22, 2024 (RMC No. 14-2024).")
+    story = passage("S00543", "DA story", "Mabilis rin ang pagproseso at pumasok kaagad sa aming IMC ang loan.", section="DA")
+    found([faq, story])
+
+    text, _, _ = answer("Do I still have to pay the PHP 500 annual BIR registration fee?")
+
+    assert "No. BIR stopped collecting it" in text
+    assert "IMC ang loan" not in text
+
+
+def test_an_empty_top_passage_does_not_raise(found):
+    found([passage("K999", "01.4 Cross-reference", ""), passage("K006", "01.3 Renewal", "Valid for five years.")])
+
+    text, _, kind = answer("What happens after five years?")
+
+    assert kind == "answer"

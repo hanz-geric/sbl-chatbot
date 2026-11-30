@@ -22,6 +22,10 @@ DUPLICATE_SIMILARITY = 0.9
 # three units are kept. The top passage always keeps its best unit.
 MIN_UNIT_SIMILARITY = 0.25
 LIST_ITEM = re.compile(r"^\s*(?:[*\-\u2022]|\d+[.)])\s+")
+# A table only answers anything whole: the header alone has no amounts in it.
+TABLE_ROW = re.compile(r"^\s*\|")
+# "**Do I still pay the fee?**" means nothing without the line that answers it.
+QUESTION_LINE = re.compile(r"^\s*\*\*.+\?\*\*\s*$")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"(])")
 
 OFF_TOPIC_KEYWORDS = [
@@ -185,7 +189,12 @@ def no_match_for(doc):
 
 
 def split_units(text):
-    """One sentence, or one list: its lead-in line plus the bullet or numbered items."""
+    """One sentence, or one block that only means something whole.
+
+    A list, a table and a question heading with the lines answering it each stay in one
+    piece: scoring them line by line kept a table header without its amounts, and a
+    question without its answer (#54 review).
+    """
     units = []
     lines = text.split("\n")
     index = 0
@@ -194,17 +203,35 @@ def split_units(text):
         index += 1
         if not line:
             continue
-        items = []
-        while index < len(lines) and LIST_ITEM.match(lines[index]):
-            items.append(lines[index].rstrip())
+        if QUESTION_LINE.match(line):
+            answer_lines = []
+            while index < len(lines) and lines[index].strip() and not QUESTION_LINE.match(lines[index]):
+                answer_lines.append(lines[index].rstrip())
+                index += 1
+            units.append("\n".join([line] + answer_lines))
+            continue
+        block = []
+        while index < len(lines) and (LIST_ITEM.match(lines[index]) or TABLE_ROW.match(lines[index])):
+            block.append(lines[index].rstrip())
             index += 1
-        if items:
-            units.append("\n".join([line] + items))
-        elif LIST_ITEM.match(line):
+        if block:
+            units.append("\n".join([line] + block))
+        elif LIST_ITEM.match(line) or TABLE_ROW.match(line):
             units.append(line)
         else:
             units.extend(SENTENCE_END.split(line))
     return units
+
+
+def topic_group(doc):
+    """The passage's topic: "01" for a hand-checked section like 01.2, the agency for an
+    extracted one. Numbers must never move between agencies or programs."""
+    section = str(doc.metadata.get("section", ""))
+    return section.split(".")[0].strip()
+
+
+def same_topic(first, second):
+    return topic_group(first) == topic_group(second)
 
 
 def similarity(a, b):
@@ -225,6 +252,9 @@ def combine_best_units(question, passages):
             heading = title
         for position, text in enumerate(split_units(body)):
             units.append({"rank": rank, "position": position, "text": text})
+    if not any(unit["rank"] == 0 for unit in units):
+        # Cleaning left the top passage with nothing to score, so answer with it as it is.
+        return clean_context(passages[0].page_content), [passages[0]]
     vectors = embeddings.embed_documents([unit["text"] for unit in units])
     asked = embeddings.embed_query(question)
     for unit, vector in zip(units, vectors):
@@ -238,11 +268,20 @@ def combine_best_units(question, passages):
             break
         if unit is not top_unit and unit["score"] < MIN_UNIT_SIMILARITY:
             continue
+        # A unit from a passage below the top one may only join when that passage is about
+        # the same topic. Scores cannot tell these apart: for a Tagalog question about the
+        # BIR fee, quotes from a DA press release scored 0.555 against 0.546 for the
+        # sentence that answered it, so the answer lost its answer (#54 review).
+        if unit["rank"] > 0 and not same_topic(passages[0], passages[unit["rank"]]):
+            continue
         if any(similarity(unit["vector"], other["vector"]) >= DUPLICATE_SIMILARITY for other in kept):
             continue
         kept.append(unit)
     if top_unit not in kept:
-        kept[-1:] = [top_unit] if len(kept) == MAX_UNITS else kept + [top_unit]
+        if len(kept) == MAX_UNITS:
+            kept[-1] = top_unit
+        else:
+            kept.append(top_unit)
 
     kept.sort(key=lambda unit: (unit["rank"], unit["position"]))
     used = [passages[rank] for rank in sorted({unit["rank"] for unit in kept})]
