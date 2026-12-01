@@ -28,6 +28,21 @@ TABLE_ROW = re.compile(r"^\s*\|")
 QUESTION_LINE = re.compile(r"^\s*\*\*.+\?\*\*\s*$")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"(])")
 
+# Question-type cues (#55). Similarity alone does not always pick the sentence the user
+# wants: for "How much is a DTI business name?" the sentence describing registration can
+# outscore the one with the fee. The question's type is read with facts.ATTRIBUTE_WORDS, the
+# same list #60 uses to find a fact's attribute, and a unit that looks like that kind of
+# answer gets a fixed bonus.
+UNIT_MARKERS = {
+    "fee": re.compile(r"PHP|\u20b1|%|\d"),
+    "requirements": re.compile(r"(?m)^\s*(?:[*\-\u2022]|\d+[.)])\s+"),
+    "office": re.compile(r"\boffices?\b|\bhall\b|\bcent(?:er|re)\b|\bdivision\b|\bdepartment\b|\bbureau\b|\.gov\.ph|https?://", re.IGNORECASE),
+    "eligibility": re.compile(r"\bmust\b|\bat least\b|\bonly\b|\beligible\b|\bqualified\b|\bcan register\b", re.IGNORECASE),
+}
+# Enough to move a unit past a close rival, not enough to beat a much better match. The
+# gaps between competing units on the real index are around 0.01 to 0.15.
+CUE_BONUS = 0.06
+
 OFF_TOPIC_KEYWORDS = [
     r"\bweather\b",
     r"\bcapital\s+of\b",
@@ -244,6 +259,17 @@ def similarity(a, b):
     return float(numpy.dot(a, b) / ((numpy.linalg.norm(a) * numpy.linalg.norm(b)) or 1.0))
 
 
+def question_cues(question):
+    """The kinds of answer this question asks for, from the shared attribute keywords."""
+    asked = question.lower()
+    return [kind for kind, words in facts.ATTRIBUTE_WORDS.items()
+            if kind in UNIT_MARKERS and re.search(words, asked)]
+
+
+def cue_bonus(text, cues):
+    return CUE_BONUS * sum(1 for kind in cues if UNIT_MARKERS[kind].search(text))
+
+
 def combine_best_units(question, passages):
     """Best units of the top passages, in passage order. Returns the text and the passages used."""
     units = []
@@ -263,9 +289,10 @@ def combine_best_units(question, passages):
         return clean_context(passages[0].page_content), [passages[0]]
     vectors = embeddings.embed_documents([unit["text"] for unit in units])
     asked = embeddings.embed_query(question)
+    cues = question_cues(question)
     for unit, vector in zip(units, vectors):
         unit["vector"] = vector
-        unit["score"] = similarity(asked, vector)
+        unit["score"] = similarity(asked, vector) + cue_bonus(unit["text"], cues)
 
     kept = []
     top_unit = max((unit for unit in units if unit["rank"] == 0), key=lambda unit: unit["score"])
