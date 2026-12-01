@@ -643,3 +643,60 @@ def test_an_extracted_passage_names_its_agency_as_the_office(found):
     text, _, _ = answer("What is the latest SB Corp advisory?")
 
     assert text.endswith("Please check the current advisory from SB Corp.")
+
+
+# The answer path, for #57's scoring. answer() must keep its three-value shape.
+
+
+def test_a_fact_answer_reports_the_fact_path(monkeypatch, facts_on):
+    source = passage("K012", "01.2 DTI business name registration", "The fee is PHP 500 for a city scope.")
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record()])
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(source, 0.5)])
+
+    text, sources, kind, path = answer_module.answer_with_path("How much is DTI business name registration?")
+
+    assert kind == "answer"
+    assert path == "fact"
+    assert text.startswith("Fee for DTI business name registration:")
+
+
+def test_a_penalty_fact_answer_reports_its_own_path(monkeypatch, facts_on):
+    source = passage("K012", "02.5 Business tax", "Late payment incurs a surcharge.", section="02.5")
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record(
+        entity="Mayor's Permit", aliases=["business tax"], attribute="penalty",
+        value="Late business tax payment can incur a surcharge of up to 25%", scope="Baguio City", source_id="K012")])
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(source, 0.5)])
+
+    _, _, kind, path = answer_module.answer_with_path("What is the penalty for late business tax in Baguio?")
+
+    assert (kind, path) == ("answer", "penalty_fact")
+
+
+def test_a_passage_answer_reports_the_passages_path(found):
+    found([passage("K013", "01.3 Renewal", "Register again every five years.", section="01.3")])
+
+    _, _, kind, path = answer_module.answer_with_path("How often do I renew my registration?")
+
+    assert (kind, path) == ("answer", "passages")
+
+
+def test_a_reply_that_is_not_an_answer_has_no_path(found):
+    found([passage("K013", "01.3 Renewal", "Register again every five years.", section="01.3")])
+
+    _, _, off_topic_kind, off_topic_path = answer_module.answer_with_path("Who won the NBA finals?")
+    found([])
+    _, _, no_match_kind, no_match_path = answer_module.answer_with_path("How do I renew my registration?")
+
+    assert (off_topic_kind, off_topic_path) == ("off_topic", "")
+    assert (no_match_kind, no_match_path) == ("no_match", "")
+
+
+def test_answer_still_returns_three_values(found):
+    found([passage("K013", "01.3 Renewal", "Register again every five years.", section="01.3")])
+
+    result = answer("How often do I renew my registration?")
+
+    assert len(result) == 3
+    assert result == answer_module.answer_with_path("How often do I renew my registration?")[:3]

@@ -456,8 +456,11 @@ If no vector result is within `MAX_DISTANCE`, retrieval returns an empty list, s
 `answer.py` exposes:
 
 ```python
-answer(question)
+answer(question)            # (text, sources, kind)
+answer_with_path(question)  # (text, sources, kind, path)
 ```
+
+`answer_with_path()` is the one place that routes a question; `answer()` delegates to it and drops the path. `path` is `penalty_fact`, `fact` or `passages` for an answer, and `""` for a reply that is not one, so an evaluation can score by path without working the routing out a second time (#57).
 
 It returns a three-item tuple:
 
