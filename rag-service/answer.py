@@ -15,6 +15,15 @@ OFF_TOPIC_DISTANCE = 1.0
 # Sentence selection (#54): the answer combines the best units of the top passages.
 MAX_PASSAGES = 3
 MAX_UNITS = 5
+# Passages the search found but the answer did not use are still worth reading (#56),
+# especially extracted ones with an official page.
+MAX_RELATED = 2
+# Without web search the knowledge base is a fixed snapshot, so a question about something
+# that changes gets one fixed line pointing at the office's current advisory (#56).
+TIME_WORDS = re.compile(r"\blatest\b|\bnew(?:est)?\b|\brecent\b|\bthis year\b|\bcurrent\b|\bdeadlines?\b"
+                        r"|\bschedules?\b|\bannouncements?\b|\bupdates?\b|\bupcoming\b", re.IGNORECASE)
+ADVISORY_NOTE = ("Details like dates and schedules can change. "
+                 "Please check the current advisory from {office}.")
 # A unit this similar to one already kept says the same thing (an extracted FAQ often repeats
 # a hand-checked sentence). Chosen by hand, not yet tuned on the real index.
 DUPLICATE_SIMILARITY = 0.9
@@ -27,6 +36,21 @@ TABLE_ROW = re.compile(r"^\s*\|")
 # "**Do I still pay the fee?**" means nothing without the line that answers it.
 QUESTION_LINE = re.compile(r"^\s*\*\*.+\?\*\*\s*$")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"(])")
+
+# Question-type cues (#55). Similarity alone does not always pick the sentence the user
+# wants: for "How much is a DTI business name?" the sentence describing registration can
+# outscore the one with the fee. The question's type is read with facts.ATTRIBUTE_WORDS, the
+# same list #60 uses to find a fact's attribute, and a unit that looks like that kind of
+# answer gets a fixed bonus.
+UNIT_MARKERS = {
+    "fee": re.compile(r"PHP|\u20b1|%|\d"),
+    "requirements": re.compile(r"(?m)^\s*(?:[*\-\u2022]|\d+[.)])\s+"),
+    "office": re.compile(r"\boffices?\b|\bhall\b|\bcent(?:er|re)\b|\bdivision\b|\bdepartment\b|\bbureau\b|\.gov\.ph|https?://", re.IGNORECASE),
+    "eligibility": re.compile(r"\bmust\b|\bat least\b|\bonly\b|\beligible\b|\bqualified\b|\bcan register\b", re.IGNORECASE),
+}
+# Enough to move a unit past a close rival, not enough to beat a much better match. The
+# gaps between competing units on the real index are around 0.01 to 0.15.
+CUE_BONUS = 0.06
 
 OFF_TOPIC_KEYWORDS = [
     r"\bweather\b",
@@ -150,21 +174,46 @@ def is_off_topic(question, best_distance):
     return any(re.search(rule, text, flags=re.I) for rule in OFF_TOPIC_KEYWORDS)
 
 
-def unique_sources(results):
-    """One source per title: several passages often come from the same section."""
+MONTHS = ["january", "february", "march", "april", "may", "june",
+          "july", "august", "september", "october", "november", "december"]
+
+
+def iso_date(text):
+    """A passage's date as written ("November 23, 2026") as ISO, so one sources list does
+    not mix it with a fact's ISO date. Anything else is passed through unchanged."""
+    match = re.match(r"(\w+)\s+(\d{1,2}),?\s+(\d{4})$", str(text).strip())
+    if not match or match.group(1).lower() not in MONTHS:
+        return text
+    month = MONTHS.index(match.group(1).lower()) + 1
+    return f"{match.group(3)}-{month:02d}-{int(match.group(2)):02d}"
+
+
+def unique_sources(results, related=False):
+    """One source per title: several passages often come from the same section.
+
+    A source carries the passage's last-checked date when it has one, and `related` marks a
+    passage the search found but the answer did not use (#56).
+    """
     sources = []
     seen = set()
     for doc in results:
         title = doc.metadata["title"]
-        if title not in seen:
-            seen.add(title)
-            sources.append({"title": title, "status": doc.metadata["status"], "url": doc.metadata.get("url", "")})
+        if title in seen:
+            continue
+        seen.add(title)
+        source = {"title": title, "status": doc.metadata["status"], "url": doc.metadata.get("url", "")}
+        if doc.metadata.get("last_checked"):
+            source["checked"] = iso_date(doc.metadata["last_checked"])
+        if related:
+            source["related"] = True
+        sources.append(source)
     return sources
 
 
-def no_match_for(doc):
+def office_for(doc):
+    """The office to name for a passage: its agency, else the office for its section."""
     if doc is None:
-        return "The information is not in the knowledge base. Please ask DTI, DOLE or DSWD Cordillera (CAR)."
+        return "DTI, DOLE or DSWD Cordillera (CAR)"
     metadata = doc.metadata
     agency = metadata.get("agency", "")
     if agency:
@@ -189,9 +238,16 @@ def no_match_for(doc):
             "17": "the relevant government office",
         }
         office = next((name for prefix, name in offices.items() if section == prefix or section.startswith(prefix + ".")), "")
+        if not office and section and not section[:1].isdigit():
+            # An extracted passage's section is the agency that published it.
+            office = section
         if not office:
             office = "DTI, DOLE or DSWD Cordillera (CAR)"
-    return f"The information is not in the knowledge base. Please ask {office}."
+    return office
+
+
+def no_match_for(doc):
+    return f"The information is not in the knowledge base. Please ask {office_for(doc)}."
 
 
 def split_units(text):
@@ -244,6 +300,17 @@ def similarity(a, b):
     return float(numpy.dot(a, b) / ((numpy.linalg.norm(a) * numpy.linalg.norm(b)) or 1.0))
 
 
+def question_cues(question):
+    """The kinds of answer this question asks for, from the shared attribute keywords."""
+    asked = question.lower()
+    return [kind for kind, words in facts.ATTRIBUTE_WORDS.items()
+            if kind in UNIT_MARKERS and re.search(words, asked)]
+
+
+def cue_bonus(text, cues):
+    return CUE_BONUS * sum(1 for kind in cues if UNIT_MARKERS[kind].search(text))
+
+
 def combine_best_units(question, passages):
     """Best units of the top passages, in passage order. Returns the text and the passages used."""
     units = []
@@ -263,9 +330,10 @@ def combine_best_units(question, passages):
         return clean_context(passages[0].page_content), [passages[0]]
     vectors = embeddings.embed_documents([unit["text"] for unit in units])
     asked = embeddings.embed_query(question)
+    cues = question_cues(question)
     for unit, vector in zip(units, vectors):
         unit["vector"] = vector
-        unit["score"] = similarity(asked, vector)
+        unit["score"] = similarity(asked, vector) + cue_bonus(unit["text"], cues)
 
     kept = []
     top_unit = max((unit for unit in units if unit["rank"] == 0), key=lambda unit: unit["score"])
@@ -294,6 +362,20 @@ def combine_best_units(question, passages):
     return "\n".join(([heading] if heading else []) + [unit["text"] for unit in kept]), used
 
 
+def with_advisory(text, question, top):
+    """One fixed line for a question about something that changes (#56)."""
+    if not TIME_WORDS.search(question):
+        return text
+    return text + "\n\n" + ADVISORY_NOTE.format(office=office_for(top))
+
+
+def with_related(sources, used, results):
+    """The answer's own sources, then up to MAX_RELATED passages it did not use (#56)."""
+    titles = {source["title"] for source in sources}
+    unused = [doc for doc in results if doc.metadata["title"] not in titles]
+    return sources + unique_sources(unused, related=True)[:MAX_RELATED]
+
+
 def answer(question):
     """Answer a question from the knowledge base.
 
@@ -315,7 +397,7 @@ def answer(question):
     # A question the facts cover gets the exact value from facts.json (#60); otherwise the passages answer.
     fact_result = facts.fact_answer(question, FACT_RECORDS, find_source)
     if fact_result:
-        return fact_result[0], fact_result[1], "answer"
+        return with_advisory(fact_result[0], question, results[0] if results else None), fact_result[1], "answer"
     if not results:
         return no_match_for(None), [], "no_match"
     if results[0].metadata.get("section", "").startswith("08.3"):
@@ -323,4 +405,5 @@ def answer(question):
     if best is not None and best > ANSWER_DISTANCE:
         return no_match_for(results[0]), [], "no_match"
     text, used = combine_best_units(question, results[:MAX_PASSAGES])
-    return text, unique_sources(used), "answer"
+    text = with_advisory(text, question, results[0])
+    return text, with_related(unique_sources(used), used, results), "answer"

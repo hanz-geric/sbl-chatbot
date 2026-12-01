@@ -91,7 +91,7 @@ A **Start a business** button on the welcome screen asks three questions as butt
 `guide.py` holds the rules in one table at the top of the file, so the team can check them against the knowledge base. The order is registry (DTI, SEC or CDA), then barangay clearance, then the business permit for the chosen location, then BIR registration, and the FDA licence when it sells food. Each step shows that entity's `fee`, `office` and `requirements` facts, filled with #60's frames, and #60's scope rule applies: a town that is not Baguio never sees a Baguio City fact. A step with no facts for the place names the office to ask instead. Sources are every fact's source passage, listed once, with its `checked` date.
 
 There is no agent, router model, answer-generation model, streaming loop, or web-search tool. The application does not call Ollama or Tavily.
-`answer()` labels a result as `answer`, `no_match`, or `off_topic`; only `answer` results save sources.
+`answer()` labels a result as `answer`, `no_match`, or `off_topic`; only `answer` results save sources. An `answer` result also carries up to `MAX_RELATED = 2` **related sources** (#56): passages the search found that the answer did not use, marked `related` in the saved JSON and shown with a "Related" badge, each with its URL when it has one. Every source carries the passage's last-checked date when it has one, normalised to `YYYY-MM-DD` by `iso_date()` so a fact's date and a passage's date read the same. A question with a time word (`TIME_WORDS`: latest, new, recent, this year, current, deadline, schedule, announcement, update, upcoming) gets one fixed line after the answer naming the office's current advisory, from `office_for()`, which is also what a no-match reply names.
 
 ---
 
@@ -490,9 +490,13 @@ A knowledge-base source has this structure:
 {
     "title": "...",
     "status": "VERIFIED",
-    "url": "https://..."
+    "url": "https://...",
+    "checked": "2026-11-24",
+    "related": true
 }
 ```
+
+`checked` is present when the passage or fact has a date, always as `YYYY-MM-DD`. `related` is present and `true` only for a passage the answer did not use (#56).
 
 Sources must come from knowledge-base document metadata. Do not create sources from generated or invented content.
 
@@ -556,6 +560,7 @@ CREATE TABLE IF NOT EXISTS conversations (
 | Extractive answering | Returns a passage from the knowledge base instead of asking a language model to generate an answer. |
 | Answer from facts (#60) | An exact fee or office should come from one fact record with its source and date, not from a sentence picked out of a passage that may sit next to another program's number. Only the sentence frames are fixed (the instructor approved this); every value is read from `facts.json`. If the facts don't cover the question, or the question asks for an explanation ("what is", "benefits"), the passages answer. |
 | Sentence selection (#54) | One passage often holds only half of an answer (registration in one, fee in another). Picking units by MiniLM similarity combines them with no generative model and no new dependency; keeping each unit verbatim means nothing is invented, and a table, a list and a question with its answer are never cut apart. |
+| Question-type cues (#55) | A question's own words say what kind of sentence answers it, so a unit that looks like that kind gets a fixed bonus (`CUE_BONUS = 0.06`) before the units are cut to five. The kinds are read from `facts.ATTRIBUTE_WORDS`, the same list #60 uses for a fact's attribute, so the two never drift apart. The bonus breaks a near-tie; it does not override a much better match. |
 | `clean_context()` | Removes unwanted labels and formatting from retrieved passage text before displaying it. |
 | `ANSWER_DISTANCE` | Keeps weak, uncovered matches from being shown as answers. |
 | Off-topic keywords | Handles clearly unrelated questions without blocking business questions containing words such as weather or packaging. |

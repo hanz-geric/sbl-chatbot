@@ -463,6 +463,21 @@ def test_a_fact_source_shows_the_date_it_was_checked(client):
     assert "(checked 2026-11-29)" in client.get("/messages").get_data(as_text=True)
 
 
+def test_a_related_source_is_labelled_and_links_to_its_page(client):
+    sign_in(client, "owner-a")
+    sources = [
+        {"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": "", "checked": "2026-11-24"},
+        {"title": "BNRS FAQ", "status": "VERIFIED", "url": "https://bnrs.dti.gov.ph/faq", "related": True},
+    ]
+    app.save_message("owner-a", "bot", "Register with DTI.", json.dumps(sources))
+
+    html = client.get("/messages").get_data(as_text=True)
+
+    assert "(checked 2026-11-24)" in html
+    assert 'href="https://bnrs.dti.gov.ph/faq"' in html
+    assert "Related" in html
+
+
 def test_the_guided_checklist_is_saved_as_a_bot_message(client, monkeypatch):
     sign_in(client, "owner-a")
     # The source lookup reads the index, which another test module stubs out, so give the

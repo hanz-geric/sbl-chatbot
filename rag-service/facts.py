@@ -51,7 +51,7 @@ def count_by_attribute(records):
 # Answering from facts (#60). Only the sentence frames are fixed; every value comes from facts.json.
 # #55 (question-type preferences) needs the same keywords: import ATTRIBUTE_WORDS instead of copying.
 ATTRIBUTE_WORDS = {
-    "fee": r"\bhow much\b|\bfees?\b|\bcosts?\b|\bprice\b|\bcharges?\b|\brates?\b|\bamount\b",
+    "fee": r"\bhow much\b|\bfees?\b|\bcosts?\b|\bprice\b|\bcharges?\b|\brates?\b|\bamount\b|\bmagkano\b",
     "requirements": r"\brequirements?\b|\bdocuments?\b|\bneed(?:ed|s)?\b|\bbring\b|\bsubmit\b|\bpapers\b|\brequired\b",
     "office": r"\bwhere\b|\boffices?\b|\blocated\b|\blocation\b|\baddress\b",
     "eligibility": r"\bwho can\b|\beligib\w*|\bqualif\w*",

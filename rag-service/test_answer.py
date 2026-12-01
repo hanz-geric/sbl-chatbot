@@ -154,8 +154,10 @@ def test_the_first_passage_is_the_answer(found):
 
     assert kind == "answer"
     assert text == "DTI business name registration\nThe fee is PHP 500 for a city scope."
-    # The renewal passage had no sentence about the question, so it is not a source (#54).
-    assert sources == [{"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": ""}]
+    # The renewal passage had no sentence about the question, so it is not one of the answer's
+    # own sources; it follows as a related source instead (#56).
+    assert sources[0] == {"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": ""}
+    assert [source["title"] for source in sources if source.get("related")] == ["01.3 Renewal"]
 
 
 def test_an_extracted_passage_can_be_the_answer_and_its_source_carries_the_url(found):
@@ -185,7 +187,8 @@ def test_a_title_with_several_passages_is_listed_once(found):
 
     _, sources, _ = answer("How much is the DTI business name fee?")
 
-    assert [source["title"] for source in sources] == ["01.2 DTI business name registration"]
+    answer_sources = [source["title"] for source in sources if not source.get("related")]
+    assert answer_sources == ["01.2 DTI business name registration"]
 
 
 def test_passage_inside_answer_distance_gives_answer(monkeypatch):
@@ -365,9 +368,10 @@ def test_sources_list_only_the_passages_used(found):
 
     _, sources, _ = answer("How much is the DTI registration fee?")
 
-    titles = [source["title"] for source in sources]
-    assert "01.2 DTI registration" in titles
-    assert "01.4 Unrelated" not in titles
+    used = [source["title"] for source in sources if not source.get("related")]
+    assert "01.2 DTI registration" in used
+    # The unrelated passage contributed no unit, so it is only ever a related source (#56).
+    assert "01.4 Unrelated" not in used
 
 
 FEE_TABLE = passage("K005", "01.2 DTI Business Name Registration > How much it costs",
@@ -485,3 +489,157 @@ def test_the_real_facts_do_not_take_over_a_yes_no_question(monkeypatch, facts_on
 
     assert kind == "answer"
     assert "I only sell online from home" in text
+
+
+# Question-type cues (#55). The fake embeddings above score by word overlap, so they cannot
+# stand in for MiniLM's margins; the detection and the marker matching are checked directly,
+# and one test proves answer() applies the bonus at all.
+
+
+def test_a_question_asks_for_the_kinds_of_answer_its_words_name():
+    assert answer_module.question_cues("How much is a DTI business name?") == ["fee"]
+    assert answer_module.question_cues("Magkano ang business permit?") == ["fee"]
+    assert answer_module.question_cues("What documents do I need?") == ["requirements"]
+    assert answer_module.question_cues("Where do I apply?") == ["office"]
+    assert answer_module.question_cues("Who can register a business name?") == ["eligibility"]
+    assert answer_module.question_cues("Tell me about BMBE") == []
+    assert sorted(answer_module.question_cues("What are the requirements and how much is the fee?")) == ["fee", "requirements"]
+
+
+def test_a_unit_earns_the_bonus_when_it_looks_like_the_kind_asked_for():
+    bonus = answer_module.CUE_BONUS
+    assert answer_module.cue_bonus("The fee is PHP 500.", ["fee"]) == bonus
+    assert answer_module.cue_bonus("Registration is free of charge for BMBE.", ["fee"]) == 0
+    assert answer_module.cue_bonus("Bring these:\n* Barangay clearance", ["requirements"]) == bonus
+    assert answer_module.cue_bonus("Apply at the Business Permits and Licensing Office.", ["office"]) == bonus
+    assert answer_module.cue_bonus("Applicants must be at least 18 years old.", ["eligibility"]) == bonus
+    # One bonus per kind asked for, counted once each.
+    assert answer_module.cue_bonus("The fee is PHP 500 at the City Hall office.", ["fee", "office"]) == 2 * bonus
+    assert answer_module.cue_bonus("The fee is PHP 500.", []) == 0
+
+
+def test_answer_applies_the_cue_bonus_when_choosing_units(found, monkeypatch):
+    # Only five units are kept, so the cue decides which survive the cut. The sentence with
+    # the amount is the least similar one here, so without the bonus it is dropped.
+    found([passage("K005", "01.2 DTI business name registration",
+                   "Business name registration in Baguio is for a sole proprietorship.\n"
+                   "Business name registration in Baguio is done at the provincial office.\n"
+                   "Business name registration in Baguio is valid for five years.\n"
+                   "Business name registration in Baguio can be renewed online.\n"
+                   "Business name registration in Baguio is required before a permit.\n"
+                   "A city scope costs PHP 500.")])
+
+    monkeypatch.setattr(answer_module, "CUE_BONUS", 0.0)
+    without_cues, _, _ = answer("How much is business name registration in Baguio?")
+    monkeypatch.setattr(answer_module, "CUE_BONUS", 5.0)
+    with_cues, _, _ = answer("How much is business name registration in Baguio?")
+
+    assert "A city scope costs PHP 500." not in without_cues
+    assert "A city scope costs PHP 500." in with_cues
+
+
+def test_a_question_with_no_cue_is_unchanged(found, monkeypatch):
+    passages = [passage("K005", "01.2 DTI business name registration",
+                        "Business name registration in Baguio is done at the provincial office.\n"
+                        "Business name registration in Baguio costs PHP 500 for a city scope.")]
+
+    found(passages)
+    with_cues, _, _ = answer("Tell me about business name registration in Baguio")
+    monkeypatch.setattr(answer_module, "CUE_BONUS", 0.0)
+    found(passages)
+    without_cues, _, _ = answer("Tell me about business name registration in Baguio")
+
+    assert with_cues == without_cues
+
+
+# Related sources, dates and the advisory note (#56).
+
+
+def test_passages_the_answer_did_not_use_become_related_sources(found):
+    # The scraped passages are a different topic group, so they never contribute a unit and
+    # are exactly what "related" is for: worth reading, with an official page.
+    found([passage("K005", "01.2 DTI registration", "Register your business name with DTI.", section="01.2"),
+           passage("S00042", "BNRS FAQ", "Business name registration is valid for five years.",
+                   section="DTI", url="https://bnrs.dti.gov.ph/faq"),
+           passage("S00043", "BNRS fees page", "Fees depend on scope.",
+                   section="DTI", url="https://bnrs.dti.gov.ph/fees"),
+           passage("S00044", "BNRS third page", "Another page.",
+                   section="DTI", url="https://bnrs.dti.gov.ph/third")])
+
+    _, sources, kind = answer("How do I register a business name with DTI?")
+
+    assert kind == "answer"
+    assert [source["title"] for source in sources] == ["01.2 DTI registration", "BNRS FAQ", "BNRS fees page"]
+    assert not sources[0].get("related")
+    related = [source for source in sources if source.get("related")]
+    assert len(related) == 2
+    assert related[0]["url"] == "https://bnrs.dti.gov.ph/faq"
+
+
+def test_a_decline_has_no_sources_at_all(found):
+    found([passage("K005", "01.2 DTI registration", "Register your business name with DTI.", section="01.2"),
+           passage("S00042", "BNRS FAQ", "Valid for five years.", section="DTI", url="https://bnrs.dti.gov.ph/faq")])
+
+    _, off_topic_sources, off_topic_kind = answer("Who won the NBA finals?")
+    found([])
+    _, no_match_sources, no_match_kind = answer("How do I register a business name with DTI?")
+
+    assert off_topic_kind == "off_topic" and off_topic_sources == []
+    assert no_match_kind == "no_match" and no_match_sources == []
+
+
+def test_a_source_carries_the_date_the_passage_was_last_checked(found):
+    checked = passage("K005", "01.2 DTI registration", "Register your business name with DTI.", section="01.2")
+    checked.metadata["last_checked"] = "2026-11-24"
+    found([checked])
+
+    _, sources, _ = answer("How do I register a business name with DTI?")
+
+    assert sources[0]["checked"] == "2026-11-24"
+
+
+def test_a_question_about_something_that_changes_gets_an_advisory_note(found):
+    found([passage("K050", "02.5 Business permit renewal", "Renewal runs every January at the City Hall.", section="02.5")])
+
+    with_note, _, _ = answer("When is the business permit renewal deadline this year?")
+    without_note, _, _ = answer("What is a business permit?")
+
+    assert with_note.endswith("Details like dates and schedules can change. "
+                              "Please check the current advisory from Baguio City Permits and Licensing Division.")
+    assert "advisory" not in without_note
+
+
+def test_a_fact_answer_also_gets_the_advisory_note(monkeypatch, facts_on):
+    source = passage("K012", "02.5 Business permit renewal", "Renewal runs every January.", section="02.5")
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record(entity="Mayor's Permit", aliases=["business permit"],
+                                                                   attribute="validity", value="Valid for one calendar year",
+                                                                   scope="Baguio City", source_id="K012")])
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(source, 0.5)])
+
+    text, _, kind = answer("When does the business permit expire this year?")
+
+    assert kind == "answer"
+    assert text.startswith("Validity for Mayor's Permit:")
+    assert text.endswith("Please check the current advisory from Baguio City Permits and Licensing Division.")
+
+
+def test_a_checked_date_is_shown_in_one_format(found):
+    # #50 reads the date from the passage as written ("checked November 23, 2026") while a
+    # fact's date is already ISO, so one sources list showed both forms (#56).
+    prose = passage("K005", "01.2 DTI registration", "Register with DTI.", section="01.2")
+    prose.metadata["last_checked"] = "November 23, 2026"
+    found([prose])
+
+    _, sources, _ = answer("How do I register a business name with DTI?")
+
+    assert sources[0]["checked"] == "2026-11-23"
+
+
+def test_an_extracted_passage_names_its_agency_as_the_office(found):
+    # On the real index a scraped passage has no "agency" key; its section is the agency.
+    found([passage("S00140", "Advisories", "SB Corp posted an advisory.", section="SB Corp")])
+
+    text, _, _ = answer("What is the latest SB Corp advisory?")
+
+    assert text.endswith("Please check the current advisory from SB Corp.")

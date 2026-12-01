@@ -25,6 +25,7 @@
                             {% else %}
                                 {{ source.title|source_title }}
                             {% endif %}
+                            {% if source.related %}<span class="related">Related</span>{% endif %}
                             {% if source.checked %}<span class="checked">(checked {{ source.checked }})</span>{% endif %}
                         </li>
                     {% endfor %}
