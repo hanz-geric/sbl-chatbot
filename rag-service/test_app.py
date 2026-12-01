@@ -476,3 +476,30 @@ def test_a_related_source_is_labelled_and_links_to_its_page(client):
     assert "(checked 2026-11-24)" in html
     assert 'href="https://bnrs.dti.gov.ph/faq"' in html
     assert "Related" in html
+
+
+def test_the_guided_checklist_is_saved_as_a_bot_message(client, monkeypatch):
+    sign_in(client, "owner-a")
+    # The source lookup reads the index, which another test module stubs out, so give the
+    # route its own: this test is about saving the checklist, not about retrieval.
+    monkeypatch.setattr(app, "find_source",
+                        lambda source_id: {"title": "source " + source_id, "status": "VERIFIED", "url": ""})
+
+    response = client.post("/guide", data={"type": "sole", "food": "no", "location": "Baguio City"})
+
+    assert response.mimetype == "text/plain"
+    text = response.get_data(as_text=True)
+    assert "DTI business name registration" in text
+    assert "BIR registration" in text
+    [bot] = [m for m in app.get_messages("owner-a") if m["role"] == "bot"]
+    assert bot["content"] == text
+    assert bot["sources"], "the checklist saves the facts' sources"
+
+
+def test_the_guided_checklist_refuses_a_choice_it_does_not_know(client):
+    sign_in(client, "owner-a")
+
+    response = client.post("/guide", data={"type": "franchise", "food": "no", "location": "Baguio City"})
+
+    assert response.get_json()["status"] == "failed"
+    assert app.get_messages("owner-a") == []

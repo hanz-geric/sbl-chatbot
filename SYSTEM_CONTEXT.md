@@ -84,6 +84,12 @@ Browser  Displays answer, sources, and chat history
 11. Flask returns a plain-text response, saves the bot message, saves sources only when kind is `answer`, and records the response time.
 12. The browser displays the response and reloads messages for the current conversation from `/messages`.
 
+### Guided "Start a business" checklist (#62)
+
+A **Start a business** button on the welcome screen asks three questions as buttons in the chat, one at a time: the business type (sole proprietorship / one person corporation or corporation / cooperative), whether it sells food or drinks, and the location (Baguio City / La Trinidad / another Benguet town). `POST /guide` takes the three choices and answers with a numbered checklist, saved as a bot message like any other answer.
+
+`guide.py` holds the rules in one table at the top of the file, so the team can check them against the knowledge base. The order is registry (DTI, SEC or CDA), then barangay clearance, then the business permit for the chosen location, then BIR registration, and the FDA licence when it sells food. Each step shows that entity's `fee`, `office` and `requirements` facts, filled with #60's frames, and #60's scope rule applies: a town that is not Baguio never sees a Baguio City fact. A step with no facts for the place names the office to ask instead. Sources are every fact's source passage, listed once, with its `checked` date.
+
 There is no agent, router model, answer-generation model, streaming loop, or web-search tool. The application does not call Ollama or Tavily.
 `answer()` labels a result as `answer`, `no_match`, or `off_topic`; only `answer` results save sources. An `answer` result also carries up to `MAX_RELATED = 2` **related sources** (#56): passages the search found that the answer did not use, marked `related` in the saved JSON and shown with a "Related" badge, each with its URL when it has one. Every source carries the passage's last-checked date when it has one, normalised to `YYYY-MM-DD` by `iso_date()` so a fact's date and a passage's date read the same. A question with a time word (`TIME_WORDS`: latest, new, recent, this year, current, deadline, schedule, announcement, update, upcoming) gets one fixed line after the answer naming the office's current advisory, from `office_for()`, which is also what a no-match reply names.
 

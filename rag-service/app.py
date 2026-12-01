@@ -8,7 +8,8 @@ from pathlib import Path
 from flask import Flask, Response, jsonify, render_template, request, session
 from markupsafe import Markup, escape
 
-from answer import answer
+from answer import answer, find_source
+import guide
 
 BASE = Path(__file__).parent
 DB_PATH = BASE / "chat.db"
@@ -238,6 +239,29 @@ def ask():
     # Sources are shown only under a real answer, never under a fixed reply.
     saved_sources = json.dumps(sources) if kind == "answer" and sources else None
     save_message(chat_id, "bot", text, saved_sources, seconds)
+    return Response(text, mimetype="text/plain")
+
+
+@app.post("/guide")
+def guided_checklist():
+    """The "Start a business" checklist for the three choices (#62)."""
+    owner = get_session_id()
+    chat_id = get_chat_id()
+    business_type = request.form.get("type", "")
+    location = request.form.get("location", "")
+    sells_food = request.form.get("food", "") == "yes"
+    if business_type not in guide.REGISTRY or location not in guide.LOCATIONS:
+        return jsonify({"status": "failed", "message": "Please choose from the buttons shown."})
+
+    steps = guide.checklist(business_type, sells_food, location, find_source=find_source)
+    text = guide.as_text(steps, location)
+    sources = guide.all_sources(steps)
+    with get_db() as db:
+        existing = db.execute("SELECT id FROM conversations WHERE id = ?", (chat_id,)).fetchone()
+    if not existing:
+        create_conversation(owner, chat_id, "Start a business")
+    save_message(chat_id, "user", f"Start a business: {business_type}, food {request.form.get('food', 'no')}, {location}")
+    save_message(chat_id, "bot", text, json.dumps(sources) if sources else None)
     return Response(text, mimetype="text/plain")
 
 
