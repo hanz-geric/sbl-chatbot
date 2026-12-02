@@ -460,3 +460,91 @@ def test_an_announcement_of_requirements_is_kept():
     kept = [document.metadata["id"] for document in build_index.prepare_chunks([], [announcement])["documents"]]
 
     assert kept == ["S802"]
+
+
+def test_crawler_chrome_is_left_out_but_a_programme_page_is_kept():
+    chrome = {"id": "S900", "agency": "SB Corp", "section": "SB Corp", "title": "March",
+              "text": "Search (Combination + S): Shortcut for search page. Press esc, or click the close "
+                      "the button to close this dialog box. Menu GOVPH Posted on March 4, 2026 "
+                      "SB Corporation announced a new loan window for microenterprises this quarter."}
+    programme = {"id": "S901", "agency": "SB Corp", "section": "SB Corp", "title": "RISE UP loans",
+                 "text": "The RISE UP Multi-Purpose Loan lends from PHP 100,000 to PHP 10,000,000 to micro "
+                         "and small enterprises, and the interest rate depends on the term chosen."}
+
+    kept = [d.metadata["id"] for d in build_index.prepare_chunks([], [chrome, programme])["documents"]]
+
+    assert kept == ["S901"]
+
+
+def test_a_month_only_title_is_left_out_but_a_real_title_with_a_month_is_kept():
+    listing = {"id": "S902", "agency": "SB Corp", "section": "SB Corp", "title": "August",
+               "text": "Posted on August 15, 2026 The agency published its quarterly roundup of "
+                       "programmes for small enterprises across the regions this month."}
+    real = {"id": "S903", "agency": "DTI", "section": "DTI", "title": "August 2026 wage order",
+            "text": "The August 2026 wage order sets the daily minimum wage for the Cordillera "
+                    "Administrative Region, and employers must post it at the workplace."}
+
+    kept = [d.metadata["id"] for d in build_index.prepare_chunks([], [listing, real])["documents"]]
+
+    assert kept == ["S903"]
+
+
+def test_a_news_listing_is_left_out_but_a_product_index_is_kept():
+    # A page of "Read More" teasers with datelines is a news listing. The SSS loans page also
+    # has several "Read More" links but describes each loan, so a dateline is required (#71).
+    news = {"id": "S904", "agency": "SB Corp", "section": "SB Corp", "title": "Advisories",
+            "text": "Posted on March 16, 2026 The agency introduces the PHP 4 Billion MSME Fund... Read More "
+                    "Posted on April 22, 2026 DTI launches a new e-transport loan... Read More"}
+    products = {"id": "S905", "agency": "SSS", "section": "SSS", "title": "Loans",
+                "text": "Salary Loan is a privilege loan granted to eligible member-borrowers to meet "
+                        "short-term credit needs. Read More Pension Loan Program is a cash loan granted "
+                        "to retirement pensioners for immediate financial needs. Read More"}
+
+    kept = [d.metadata["id"] for d in build_index.prepare_chunks([], [news, products])["documents"]]
+
+    assert kept == ["S905"]
+
+
+def test_page_furniture_is_counted_separately_from_stories():
+    story = {"id": "S906", "agency": "DA", "section": "DA", "title": "Success Story: Farmer thrives",
+             "text": "The farmer shares her journey after the loan. She says it changed her life, and her "
+                     "personal journey is a source of inspiration for other growers in the province."}
+    chrome = {"id": "S907", "agency": "SB Corp", "section": "SB Corp", "title": "March",
+              "text": "Menu GOVPH Posted on March 4, 2026 The agency posted its monthly roundup of notices."}
+
+    result = build_index.prepare_chunks([], [story, chrome])
+
+    assert result["story_counts"] == {"DA": 1}
+    assert result["furniture_counts"] == {"SB Corp": 1}
+
+
+def test_a_press_release_from_elsewhere_is_left_out_but_a_regional_one_is_kept():
+    # All 36 dateline passages in the index were news from other provinces, and none mentioned
+    # the region, so the region is the discriminator rather than fee wording (#71).
+    elsewhere = {"id": "S908", "agency": "DA", "section": "DA", "title": "DA-ACPC turns over P30 M worth of loans",
+                 "text": "Posted on June 3, 2026 The agency turned over PHP 30 million worth of loans to "
+                         "farmers and fishers in Cagayan under the AGRISENSO programme this week."}
+    regional = {"id": "S909", "agency": "DTI", "section": "DTI", "title": "DTI CAR opens a Negosyo Center in Baguio",
+                "text": "Posted on June 3, 2026 DTI Cordillera opened a Negosyo Center in Baguio City, which "
+                        "assists with business name registration and offers free business counselling."}
+
+    kept = [d.metadata["id"] for d in build_index.prepare_chunks([], [elsewhere, regional])["documents"]]
+
+    assert kept == ["S909"]
+
+
+def test_the_other_chunks_of_a_dropped_press_release_go_too():
+    # The crawler splits an article across passages and only the first carries the dateline, so
+    # dropping that chunk alone left the rest of the story in the index (#71).
+    first = {"id": "S910", "agency": "DA", "section": "DA", "title": "BCMPC: Empowering Farmers in Bohol",
+             "text": "Posted on September 3, 2026 The cooperative has served farmers in Bohol for 52 years."}
+    rest = {"id": "S911", "agency": "DA", "section": "DA", "title": "BCMPC: Empowering Farmers in Bohol",
+            "text": "For over 52 years the cooperative has lent to its members, and its chairman says "
+                    "the partnership with the agency changed how quickly loans reach the farms."}
+    keep = {"id": "S912", "agency": "DTI", "section": "DTI", "title": "BMBE registration",
+            "text": "A Barangay Micro Business Enterprise registers at the city or municipal treasurer's "
+                    "office, and the certificate exempts the enterprise from income tax."}
+
+    kept = [d.metadata["id"] for d in build_index.prepare_chunks([], [first, rest, keep])["documents"]]
+
+    assert kept == ["S912"]
