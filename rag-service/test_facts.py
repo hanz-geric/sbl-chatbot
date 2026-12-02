@@ -301,3 +301,31 @@ def test_a_question_with_one_covered_and_one_uncovered_fact_answers_what_it_can(
     ]
     assert [source["title"] for source in sources] == ["02.1 Where to apply"]
     assert ask_kind("What is the barangay clearance fee and office?", [dict(UNCOVERED), office]) == "answer"
+
+
+def test_sec_registration_is_an_alias_for_the_corporation_entity():
+    # Found by testing: "SEC registration fee" matched nothing, because the aliases were
+    # "SEC corporation", "stock corporation" and "corporation registration", so an existing
+    # fee fact was unreachable for the most natural phrasing, in English and in Tagalog.
+    records = facts.load_facts()
+
+    assert facts.entity_matches(facts.normalize("How much is the SEC registration fee for a corporation?"),
+                                records) == ["SEC stock corporation"]
+    assert facts.entity_matches(facts.normalize("Magkano ang SEC registration fee para sa corporation?"),
+                                records) == ["SEC stock corporation"]
+
+
+def test_a_tagalog_yes_no_question_goes_to_the_passages():
+    # Found by testing: "Kailangan ko ba ng business permit sa Baguio?" is a yes/no question
+    # and was answered with the office and requirements facts instead of the passage that
+    # says yes. The particle "ba" marks it, but Tagalog uses "ba" in content questions too.
+    permit = fact(**PERMIT, attribute="office", value="Baguio City Hall")
+
+    assert ask("Kailangan ko ba ng business permit sa Baguio?", [permit]) is None
+    assert ask("Pwede ba akong mag-apply ng business permit online?", [permit]) is None
+
+
+def test_a_tagalog_content_question_still_answers_from_facts():
+    assert ask("Magkano ba ang DTI business name registration?", [fact()])[0].startswith("Fee for DTI")
+    assert ask("Saan ba ang business permit office?", [fact(**PERMIT, attribute="office",
+                                                           value="Baguio City Hall")])[0].startswith("Office for")

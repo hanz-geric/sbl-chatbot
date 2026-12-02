@@ -183,7 +183,7 @@
   {
     "id": "F019",
     "entity": "SEC stock corporation",
-    "aliases": ["SEC corporation", "stock corporation", "corporation registration"],
+    "aliases": ["SEC corporation", "stock corporation", "corporation registration", "SEC registration"],
     "attribute": "fee",
     "value": "Filing fee is 1/5 of 1% of authorized capital stock or subscribed capital stock, whichever is higher, not less than PHP 2,000. Legal research fee is 1% of the filing fee, not less than PHP 10. Name verification or reservation is PHP 100 per name for 30 days.",
     "scope": "nationwide",
@@ -193,7 +193,7 @@
   {
     "id": "F020",
     "entity": "SEC stock corporation",
-    "aliases": ["SEC corporation", "stock corporation", "corporation registration"],
+    "aliases": ["SEC corporation", "stock corporation", "corporation registration", "SEC registration"],
     "attribute": "how_to_apply",
     "value": "Register online through SEC eSPARC at https://esparc.sec.gov.ph.",
     "scope": "nationwide",
