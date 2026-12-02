@@ -790,5 +790,16 @@
     "scope": "CAR",
     "source_id": "K354",
     "checked": "2026-11-23"
+  },
+  {
+    "id": "F080",
+    "entity": "municipal business permit",
+    "aliases": [],
+    "attribute": "office",
+    "covered": false,
+    "value": "the municipal hall of the town where the business is located",
+    "scope": "Benguet",
+    "source_id": "K197",
+    "checked": "2026-12-03"
   }
 ]

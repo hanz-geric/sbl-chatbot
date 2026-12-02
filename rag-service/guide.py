@@ -21,11 +21,11 @@ REGISTRY = {
 PERMIT = {
     "Baguio City": "Mayor's Permit",
     "La Trinidad": "La Trinidad business permit",
+    # The knowledge base has no permit facts for the other Benguet towns, and says so
+    # through an uncovered record (#80) that names where to ask. That keeps the pointer
+    # hand-checked and dated instead of hard-coded here.
+    "Benguet": "municipal business permit",
 }
-# A town with no facts of its own still gets the step, so the checklist is not silent
-# about a permit it needs. It names the permit and nothing else: saying where to go
-# would be our claim, and the knowledge base has no office for this town.
-OTHER_PERMIT = {"name": "Business permit"}
 COMMON = ["barangay clearance", None, "BIR registration"]   # None is the permit for the location
 FOOD = "FDA License to Operate"
 EMPLOYER = ["SSS employer registration", "PhilHealth employer registration", "Pag-IBIG employer registration"]
@@ -64,10 +64,6 @@ def checklist(business_type, sells_food, location, records=None, find_source=Non
 
     steps = []
     for entity in entities:
-        if entity is None:
-            steps.append({"name": OTHER_PERMIT["name"], "lines": [NO_FACTS],
-                          "sources": []})
-            continue
         steps.append(step_for(entity, location, records, find_source))
     return steps
 

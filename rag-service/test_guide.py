@@ -20,6 +20,9 @@ FACTS = [
      "value": "PHP 3,000 for a micro food business", "scope": "nationwide", "source_id": "K080", "checked": "2026-11-24"},
     {"id": "F007", "entity": "La Trinidad business permit", "aliases": [], "attribute": "office",
      "value": "La Trinidad Municipal Hall", "scope": "La Trinidad", "source_id": "K090", "checked": "2026-11-24"},
+    {"id": "F008", "entity": "municipal business permit", "aliases": [], "attribute": "office",
+     "covered": False, "value": "the municipal hall of the town where the business is located",
+     "scope": "Benguet", "source_id": "K197", "checked": "2026-11-24"},
 ]
 
 
@@ -68,8 +71,11 @@ def test_another_benguet_town_never_shows_a_baguio_fact():
     # The knowledge base has no permit facts for a Benguet town that is not La Trinidad,
     # so the step names the permit and says so. Naming an office here would be our claim,
     # not a retrieved one.
-    assert [step["name"] for step in other][2] == "Business permit"
-    assert other[2]["lines"] == ["Details for this step are not in the knowledge base."]
+    assert [step["name"] for step in other][2] == "municipal business permit"
+    assert other[2]["lines"] == ["The office for municipal business permit is not in the "
+                                 "knowledge base. Please ask the municipal hall of the town "
+                                 "where the business is located."]
+    assert other[2]["sources"] == []   # an uncovered fact has nothing to cite (#80)
     shown = " ".join(line for step in other for line in step["lines"])
     assert "Baguio" not in shown
     assert other[1]["lines"] == []   # the barangay fee on file is Baguio-only
