@@ -54,3 +54,13 @@ def test_a_section_number_on_a_later_line_is_still_removed():
 def test_a_leading_list_marker_is_kept():
     assert clean_context("- **Display the certificate** at the place of business.\n- Issue invoices.") == \
         "- **Display the certificate** at the place of business.\n- Issue invoices."
+
+
+def test_the_source_line_is_removed_now_that_the_card_shows_it():
+    # Every passage ends with its own "Source: <url> (checked ...)" line. The answer card
+    # shows the source and its date, so repeating it inside the answer is noise (#61).
+    assert clean_context("Register at BNRS.\nSource: https://bnrs.dti.gov.ph/guide (checked November 23, 2026)") == \
+        "Register at BNRS."
+    assert clean_context("Ask the office.\nSource: https://example.gov.ph") == "Ask the office."
+    # A sentence that merely mentions a source stays.
+    assert clean_context("The source of funds must be declared.") == "The source of funds must be declared."

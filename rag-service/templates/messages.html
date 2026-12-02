@@ -15,22 +15,37 @@
             <div class="text">{{ msg.content }}</div>
         {% endif %}
         {% if msg.role == "bot" and msg.sources %}
-            <details class="sources">
-                <summary>Sources ({{ msg.sources|length }})</summary>
-                <ul>
-                    {% for source in msg.sources %}
-                        <li>
-                            {% if source.url %}
-                                <a href="{{ source.url }}" target="_blank">{{ source.title|source_title }}</a>
-                            {% else %}
-                                {{ source.title|source_title }}
-                            {% endif %}
-                            {% if source.related %}<span class="related">Related</span>{% endif %}
-                            {% if source.checked %}<span class="checked">(checked {{ source.checked }})</span>{% endif %}
-                        </li>
-                    {% endfor %}
-                </ul>
-            </details>
+            <div class="answer-card">
+                <div class="answer-card-label">{{ "From the facts" if msg.path == "fact" or msg.path == "penalty_fact" else "From the knowledge base" }}</div>
+                {% if msg.own_sources %}
+                    <div class="answer-card-from">From:
+                        {% if msg.own_sources[0].url %}
+                            <a href="{{ msg.own_sources[0].url }}" target="_blank">{{ msg.own_sources[0].title|source_title }}</a>
+                        {% else %}
+                            {{ msg.own_sources[0].title|source_title }}
+                        {% endif %}
+                        {% if msg.own_sources[0].checked %}<span class="checked">(checked {{ msg.own_sources[0].checked }})</span>{% endif %}
+                        {% if msg.own_sources|length > 1 %}<span class="answer-card-more">and {{ msg.own_sources|length - 1 }} more</span>{% endif %}
+                    </div>
+                {% endif %}
+                {% if msg.related_sources %}
+                    <details class="sources">
+                        <summary>Related official pages ({{ msg.related_sources|length }})</summary>
+                        <ul>
+                            {% for source in msg.related_sources %}
+                                <li>
+                                    {% if source.url %}
+                                        <a href="{{ source.url }}" target="_blank">{{ source.title|source_title }}</a>
+                                    {% else %}
+                                        {{ source.title|source_title }}
+                                    {% endif %}
+                                    {% if source.checked %}<span class="checked">(checked {{ source.checked }})</span>{% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                {% endif %}
+            </div>
         {% endif %}
         {% if msg.role == "bot" and msg.response_time %}
             <div class="sources">Answered in {{ msg.response_time }} s</div>

@@ -8,7 +8,7 @@ from pathlib import Path
 from flask import Flask, Response, jsonify, render_template, request, session
 from markupsafe import Markup, escape
 
-from answer import answer, find_source
+from answer import answer_with_path, find_source
 import guide
 
 BASE = Path(__file__).parent
@@ -92,7 +92,13 @@ def get_messages(session_id):
         rows = db.execute("SELECT * FROM messages WHERE session_id = ? ORDER BY id ASC", (session_id,)).fetchall()
     messages = [dict(row) for row in rows]
     for message in messages:
-        message["sources"] = json.loads(message["sources"]) if message["sources"] else []
+        saved = json.loads(message["sources"]) if message["sources"] else []
+        # #61 saves {"path": ..., "items": [...]}; rows written before it are a plain list.
+        message["sources"] = saved.get("items", []) if isinstance(saved, dict) else saved
+        message["path"] = saved.get("path", "") if isinstance(saved, dict) else ""
+        # The card shows the answer's own sources and the related ones separately (#61).
+        message["own_sources"] = [s for s in message["sources"] if not s.get("related")]
+        message["related_sources"] = [s for s in message["sources"] if s.get("related")]
     return messages
 
 
@@ -234,10 +240,10 @@ def ask():
 
     save_message(chat_id, "user", question)
     start = time.time()
-    text, sources, kind = answer(question)
+    text, sources, kind, path = answer_with_path(question)
     seconds = round(time.time() - start, 2)
     # Sources are shown only under a real answer, never under a fixed reply.
-    saved_sources = json.dumps(sources) if kind == "answer" and sources else None
+    saved_sources = json.dumps({"path": path, "items": sources}) if kind == "answer" and sources else None
     save_message(chat_id, "bot", text, saved_sources, seconds)
     return Response(text, mimetype="text/plain")
 

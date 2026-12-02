@@ -488,7 +488,9 @@ Very short context-dependent follow-ups such as "how long," "when," "tell me," "
 
 ### Source format
 
-Sources are stored as JSON in `messages.sources`.
+Sources are stored as JSON in `messages.sources`, as `{"path": "...", "items": [...]}` since #61, so the answer card can say which path answered. A row written before #61 holds a plain list and still renders; `get_messages()` accepts both and splits the items into `own_sources` and `related_sources`.
+
+A bot reply with sources renders as an **answer card** (#61): a label ("From the facts" for a fact or penalty-fact answer, "From the knowledge base" for a passage answer), a **From:** line naming the main source with its checked date and a link when it has one, and the collapsed **Related official pages** from #56. A reply with no sources — off-topic or no-match — stays a plain bubble with no card. The card's class is `answer-card`; `card` is the chat panel's own class.
 
 A knowledge-base source has this structure:
 

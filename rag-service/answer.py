@@ -35,7 +35,7 @@ LIST_ITEM = re.compile(r"^\s*(?:[*\-\u2022]|\d+[.)])\s+")
 TABLE_ROW = re.compile(r"^\s*\|")
 # "**Do I still pay the fee?**" means nothing without the line that answers it.
 QUESTION_LINE = re.compile(r"^\s*\*\*.+\?\*\*\s*$")
-SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"(])")
+SENTENCE_END = re.compile(r"(?<=[.!?])(?<![0-9]\.)\s+(?=[A-Z0-9\"(])")
 
 # Question-type cues (#55). Similarity alone does not always pick the sentence the user
 # wants: for "How much is a DTI business name?" the sentence describing registration can
