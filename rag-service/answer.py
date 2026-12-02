@@ -214,6 +214,55 @@ def unique_sources(results, related=False):
     return sources
 
 
+# Baguio City and each Benguet municipality are separate LGUs with their own permit pages.
+# The fact path has refused a sibling's fact since #60, but the passages had no such rule, so
+# a question about Mankayan was answered from a Baguio page. A passage is tied to one town
+# only when its title names that town and no other place: "Business permit in Itogon, Benguet"
+# is Itogon's, while "BIR offices in Baguio City and Benguet" covers the region and is kept
+# for every town -- those directory and wage pages are what a Benguet owner needs most.
+TOWNS = {"Baguio City": "baguio", "La Trinidad": "la trinidad", "Itogon": "itogon",
+         "Tuba": "tuba", "Sablan": "sablan", "Kapangan": "kapangan", "Kibungan": "kibungan",
+         "Bakun": "bakun", "Mankayan": "mankayan", "Buguias": "buguias", "Atok": "atok",
+         "Kabayan": "kabayan", "Bokod": "bokod", "Tublay": "tublay"}
+# A title that pairs a place with another one is about both, not about the first.
+COVERS_MORE = re.compile(r"\b(?:and|at|or) benguet\b|\b(?:and|at|or) la trinidad\b|\b(?:and|at|or) cordillera\b|\b(?:and|at|or) car\b")
+# The province names the towns inside it, but never Baguio City, which is its own LGU.
+PROVINCE = re.compile(r"\bbenguet\b")
+
+
+def town_named(text):
+    """The one town this text is about, or None when it names none or more than one."""
+    padded = " " + facts.normalize(text) + " "
+    found = [name for name, word in TOWNS.items() if " " + word + " " in padded]
+    return found[0] if len(found) == 1 else None
+
+
+def place_of(doc):
+    """The town a passage belongs to, or None when it serves more than one."""
+    title = doc.metadata.get("title", "")
+    if COVERS_MORE.search(facts.normalize(title)):
+        return None
+    return town_named(title)
+
+
+def for_place(question, pairs):
+    """The passages whose town the question allows (#60's scope rule, for the passages)."""
+    asked = facts.normalize(question)
+    town = town_named(asked)
+    province = PROVINCE.search(asked) and town is None
+    if town is None and not province:
+        return pairs
+    kept = []
+    for doc, distance in pairs:
+        where = place_of(doc)
+        if where is None or where == town:
+            kept.append((doc, distance))
+        elif province and where != "Baguio City":
+            # "a Benguet town" allows any of them, but Baguio City is not one.
+            kept.append((doc, distance))
+    return kept
+
+
 def office_for(doc):
     """The office to name for a passage: its agency, else the office for its section."""
     if doc is None:
@@ -396,7 +445,7 @@ def answer_with_path(question):
     if is_vague_follow_up(question):
         return no_match_for(None), [], "no_match", ""
 
-    with_distance = search_with_distance(question)
+    with_distance = for_place(question, search_with_distance(question))
     results = [doc for doc, _ in with_distance]
     best = with_distance[0][1] if with_distance else None
 

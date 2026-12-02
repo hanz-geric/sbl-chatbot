@@ -760,3 +760,47 @@ def test_ordinary_sentences_still_split(found):
     text, _, _ = answer("What is the DTI business name fee?")
 
     assert "The fee depends on the territorial scope." in text
+
+def pair(title):
+    return (passage("K001", title, "Some text about permits."), 0.5)
+
+
+def kept(question, titles):
+    return [doc.metadata["title"] for doc, _ in
+            answer_module.for_place(question, [pair(title) for title in titles])]
+
+
+def test_a_passage_about_another_lgu_is_left_out():
+    # Baguio City is not a Benguet town, so an owner in Mankayan must not be answered from a
+    # Baguio-only page. Before this the fact path declined and the passages served Baguio anyway.
+    titles = ["Documentary requirements for a new business permit in Baguio City",
+              "Business permit in Itogon, Benguet > New permit requirements",
+              "Overview: registration is more than one step"]
+
+    assert kept("Where is the business permit office in Mankayan?", titles) == [
+        "Overview: registration is more than one step"]
+
+
+def test_a_page_for_the_whole_region_is_kept_for_any_town():
+    # "Baguio City and Benguet" covers the province too, so it must survive the filter. These
+    # are the contact directories and wage pages a Benguet owner needs most.
+    titles = ["Contact directory > BIR offices in Baguio City and Benguet",
+              "Hiring employees > Minimum wage in Baguio City and Benguet (Cordillera, CAR)",
+              "Contact directory > SSS branches in Baguio City and La Trinidad"]
+
+    assert kept("Where is the BIR office in Kapangan?", titles) == titles
+
+
+def test_a_town_keeps_its_own_page_and_loses_a_siblings():
+    titles = ["Business permit in Itogon, Benguet > New permit requirements",
+              "Business permit in Bokod, Benguet > Requirements and steps"]
+
+    assert kept("business permit in Itogon", titles) == [titles[0]]
+    assert kept("business permit in Bokod", titles) == [titles[1]]
+
+
+def test_a_question_naming_no_place_keeps_every_passage():
+    titles = ["Documentary requirements for a new business permit in Baguio City",
+              "Business permit in Itogon, Benguet > New permit requirements"]
+
+    assert kept("How do I get a business permit?", titles) == titles
