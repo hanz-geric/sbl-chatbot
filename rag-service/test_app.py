@@ -526,7 +526,7 @@ FACT_SOURCES = [{"title": "01.2 DTI business name registration", "status": "VERI
 
 def test_an_answer_renders_a_card_with_where_it_came_from(client):
     sign_in(client, "owner-a")
-    app.save_message("owner-a", "bot", "Fee for DTI business name registration: PHP 500.", saved("fact", FACT_SOURCES))
+    app.save_message("owner-a", "bot", "Fee — DTI business name registration:\nPHP 500", saved("fact", FACT_SOURCES))
 
     html = rendered(client)
 
@@ -539,7 +539,7 @@ def test_an_answer_renders_a_card_with_where_it_came_from(client):
 
 def test_the_card_says_which_path_answered(client):
     sign_in(client, "owner-a")
-    app.save_message("owner-a", "bot", "Fee for DTI: PHP 500.", saved("fact", FACT_SOURCES))
+    app.save_message("owner-a", "bot", "Fee — DTI:\nPHP 500", saved("fact", FACT_SOURCES))
     app.save_message("owner-a", "bot", "Renewal runs every January.", saved("passages", FACT_SOURCES))
 
     html = client.get("/messages").get_data(as_text=True)

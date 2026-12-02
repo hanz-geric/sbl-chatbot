@@ -114,7 +114,7 @@ PERMIT = dict(id="F010", entity="Mayor's Permit", aliases=["business permit", "p
 def test_a_fee_question_returns_the_exact_value_with_its_source_and_date():
     text, sources = ask("How much is DTI business name registration?", [fact()])
 
-    assert text == "Fee for DTI business name registration: PHP 500 (city/municipal scope) plus PHP 30 documentary stamp tax."
+    assert text == "Fee — DTI business name registration:\nPHP 500 (city/municipal scope) plus PHP 30 documentary stamp tax"
     assert sources == [{"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": "", "checked": "2026-11-29"}]
 
 
@@ -123,7 +123,7 @@ def test_an_alias_finds_the_entity_even_with_different_capitals():
 
     text, _ = ask("where do I get a BUSINESS PERMIT in Baguio?", [permit])
 
-    assert text == "Office for Mayor's Permit: Permits and Licensing Division, Baguio City Hall."
+    assert text == "Office — Mayor's Permit:\nPermits and Licensing Division, Baguio City Hall"
 
 
 def test_an_alias_only_matches_whole_words():
@@ -134,16 +134,16 @@ def test_la_trinidad_in_the_question_picks_the_la_trinidad_fact():
     baguio = fact(**PERMIT, attribute="office", value="Baguio City Hall")
     trinidad = fact(**{**PERMIT, "id": "F011", "scope": "La Trinidad", "source_id": "K060"}, attribute="office", value="La Trinidad Municipal Hall")
 
-    assert ask("Where is the business permit office in La Trinidad?", [baguio, trinidad])[0].endswith("La Trinidad Municipal Hall.")
-    assert ask("Where is the business permit office in Baguio?", [baguio, trinidad])[0].endswith("Baguio City Hall.")
-    assert ask("Where is the business permit office?", [trinidad, baguio])[0].endswith("Baguio City Hall.")
+    assert ask("Where is the business permit office in La Trinidad?", [baguio, trinidad])[0].endswith("La Trinidad Municipal Hall")
+    assert ask("Where is the business permit office in Baguio?", [baguio, trinidad])[0].endswith("Baguio City Hall")
+    assert ask("Where is the business permit office?", [trinidad, baguio])[0].endswith("Baguio City Hall")
 
 
 def test_without_a_local_fact_the_nationwide_fact_is_used_and_another_town_is_not():
     nationwide = fact(**{**PERMIT, "scope": "nationwide"}, attribute="office", value="Any city hall")
     trinidad = fact(**{**PERMIT, "id": "F011", "scope": "La Trinidad", "source_id": "K060"}, attribute="office", value="La Trinidad Municipal Hall")
 
-    assert ask("Where is the business permit office?", [trinidad, nationwide])[0].endswith("Any city hall.")
+    assert ask("Where is the business permit office?", [trinidad, nationwide])[0].endswith("Any city hall")
     # The only fact is for another town, so the question goes to the passages instead.
     assert ask("Where is the business permit office?", [trinidad]) is None
     assert ask("Where is the business permit office in Baguio?", [trinidad]) is None
@@ -154,8 +154,8 @@ def test_two_entities_in_one_question_give_two_lines_in_the_order_asked():
 
     text, sources = ask("Compare the BIR registration fee and the DTI business name fee", [fact(), bir])
 
-    assert text.split("\n") == ["Fee for BIR registration: No fee for registration.",
-                                "Fee for DTI business name registration: PHP 500 (city/municipal scope) plus PHP 30 documentary stamp tax."]
+    assert text.split("\n\n") == ["Fee — BIR registration:\nNo fee for registration",
+                                "Fee — DTI business name registration:\nPHP 500 (city/municipal scope) plus PHP 30 documentary stamp tax"]
     assert [source["title"] for source in sources] == ["03.1 BIR registration", "01.2 DTI business name registration"]
 
 
@@ -165,8 +165,8 @@ def test_dti_and_bir_registration_fees_names_both_entities():
 
     text, _ = ask("DTI and BIR registration fees", [bir, dti])
 
-    assert text.split("\n")[0].startswith("Fee for DTI business name registration")
-    assert text.split("\n")[1].startswith("Fee for BIR registration")
+    assert text.split("\n\n")[0].startswith("Fee — DTI business name registration")
+    assert text.split("\n\n")[1].startswith("Fee — BIR registration")
 
 
 def test_requirements_become_a_bullet_list():
@@ -174,7 +174,7 @@ def test_requirements_become_a_bullet_list():
 
     text, _ = ask("What are the requirements for a business permit in Baguio?", [requirements])
 
-    assert text == "Requirements for Mayor's Permit:\n* Barangay clearance\n* Lease contract"
+    assert text == "Requirements — Mayor's Permit:\n* Barangay clearance\n* Lease contract"
 
 
 def test_several_attributes_give_one_line_each_and_one_source_listed_once():
@@ -183,8 +183,8 @@ def test_several_attributes_give_one_line_each_and_one_source_listed_once():
 
     text, sources = ask("What is the fee and validity of DTI business name registration?", [validity, fee])
 
-    assert text.split("\n") == ["Fee for DTI business name registration: PHP 500 (city/municipal scope) plus PHP 30 documentary stamp tax.",
-                                "Validity for DTI business name registration: Valid for 5 years."]
+    assert text.split("\n\n") == ["Fee — DTI business name registration:\nPHP 500 (city/municipal scope) plus PHP 30 documentary stamp tax",
+                                "Validity — DTI business name registration:\nValid for 5 years"]
     assert len(sources) == 1
     assert sources[0]["checked"] == "2026-11-23"  # the oldest check of the facts that share it
 
@@ -195,8 +195,8 @@ def test_no_attribute_word_shows_the_main_facts():
 
     text, _ = ask("Tell me about DTI business name registration", [fact(), office, validity])
 
-    assert text.split("\n") == ["Fee for DTI business name registration: PHP 500 (city/municipal scope) plus PHP 30 documentary stamp tax.",
-                                "Office for DTI business name registration: Any DTI office."]
+    assert text.split("\n\n") == ["Fee — DTI business name registration:\nPHP 500 (city/municipal scope) plus PHP 30 documentary stamp tax",
+                                "Office — DTI business name registration:\nAny DTI office"]
 
 
 def test_no_matching_entity_or_attribute_returns_none():
@@ -221,12 +221,12 @@ def test_a_wider_scope_still_answers_a_question_about_a_place_inside_it():
     car = fact(**{**PERMIT, "scope": "CAR"}, attribute="office", value="DOST CAR regional office")
     benguet = fact(**{**PERMIT, "id": "F012", "scope": "Benguet", "source_id": "K060"}, attribute="office", value="Benguet Provincial Capitol")
 
-    assert ask("Where is the business permit office in Baguio?", [car])[0].endswith("DOST CAR regional office.")
+    assert ask("Where is the business permit office in Baguio?", [car])[0].endswith("DOST CAR regional office")
     # La Trinidad sits inside Benguet, so a province-wide fact applies to it.
-    assert ask("Where is the business permit office in La Trinidad?", [benguet])[0].endswith("Benguet Provincial Capitol.")
+    assert ask("Where is the business permit office in La Trinidad?", [benguet])[0].endswith("Benguet Provincial Capitol")
     # The narrower town fact is preferred when both exist.
     trinidad = fact(**{**PERMIT, "id": "F013", "scope": "La Trinidad", "source_id": "K060"}, attribute="office", value="La Trinidad Municipal Hall")
-    assert ask("Where is the business permit office in La Trinidad?", [benguet, trinidad])[0].endswith("La Trinidad Municipal Hall.")
+    assert ask("Where is the business permit office in La Trinidad?", [benguet, trinidad])[0].endswith("La Trinidad Municipal Hall")
 
 
 def test_a_yes_no_question_goes_to_the_passages():
@@ -241,7 +241,7 @@ def test_a_yes_no_question_goes_to_the_passages():
 def test_a_requirements_question_is_still_answered():
     requirements = fact(**{**PERMIT, "source_id": "K046"}, attribute="requirements", value=["Barangay clearance"])
 
-    assert ask("What do I need for a business permit?", [requirements])[0].startswith("Requirements for Mayor's Permit:")
+    assert ask("What do I need for a business permit?", [requirements])[0].startswith("Requirements — Mayor's Permit:")
 
 
 def test_a_penalty_question_is_left_to_the_guarded_penalty_path():
@@ -271,8 +271,8 @@ def test_an_uncovered_fact_declines_and_names_where_to_ask():
 
 
 def test_a_covered_fact_is_unaffected():
-    assert ask("How much is DTI business name registration?", [fact()])[0].startswith("Fee for DTI")
-    assert ask("How much is DTI business name registration?", [fact(covered=True)])[0].startswith("Fee for DTI")
+    assert ask("How much is DTI business name registration?", [fact()])[0].startswith("Fee — DTI")
+    assert ask("How much is DTI business name registration?", [fact(covered=True)])[0].startswith("Fee — DTI")
 
 
 def test_validation_rejects_a_bad_covered_value():
@@ -294,10 +294,10 @@ def test_a_question_with_one_covered_and_one_uncovered_fact_answers_what_it_can(
 
     text, sources = ask("What is the barangay clearance fee and office?", [dict(UNCOVERED), office])
 
-    assert text.split("\n") == [
+    assert text.split("\n\n") == [
         "The fee for barangay clearance is not in the knowledge base. "
         "Please ask the barangay hall of the barangay where the business is located.",
-        "Office for barangay clearance: The barangay hall where the business is located.",
+        "Office — barangay clearance:\nThe barangay hall where the business is located",
     ]
     assert [source["title"] for source in sources] == ["02.1 Where to apply"]
     assert ask_kind("What is the barangay clearance fee and office?", [dict(UNCOVERED), office]) == "answer"
@@ -326,6 +326,6 @@ def test_a_tagalog_yes_no_question_goes_to_the_passages():
 
 
 def test_a_tagalog_content_question_still_answers_from_facts():
-    assert ask("Magkano ba ang DTI business name registration?", [fact()])[0].startswith("Fee for DTI")
+    assert ask("Magkano ba ang DTI business name registration?", [fact()])[0].startswith("Fee — DTI")
     assert ask("Saan ba ang business permit office?", [fact(**PERMIT, attribute="office",
-                                                           value="Baguio City Hall")])[0].startswith("Office for")
+                                                           value="Baguio City Hall")])[0].startswith("Office —")

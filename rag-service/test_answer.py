@@ -356,7 +356,7 @@ def test_every_output_unit_is_word_for_word_from_a_passage(found):
     text, _, _ = answer("How do I register with DTI and what is the fee?")
 
     source_text = "\n".join(clean_context(doc.page_content) for doc in passages)
-    for line in text.split("\n"):
+    for line in text.split("\n\n"):
         for unit in re.split(r"(?<=[.!?])\s+", line):
             assert unit in source_text
 
@@ -430,7 +430,7 @@ def test_a_fee_question_gets_the_fact_answer_with_its_source_and_date(monkeypatc
     text, sources, kind = answer("How much is DTI business name registration?")
 
     assert kind == "answer"
-    assert text == "Fee for DTI business name registration: PHP 500 for a city scope."
+    assert text == "Fee — DTI business name registration:\nPHP 500 for a city scope"
     assert sources == [{"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": "", "checked": "2026-11-29"}]
 
 
@@ -620,7 +620,7 @@ def test_a_fact_answer_also_gets_the_advisory_note(monkeypatch, facts_on):
     text, _, kind = answer("When does the business permit expire this year?")
 
     assert kind == "answer"
-    assert text.startswith("Validity for Mayor's Permit:")
+    assert text.startswith("Validity — Mayor's Permit:")
     assert text.endswith("Please check the current advisory from Baguio City Permits and Licensing Division.")
 
 
@@ -658,7 +658,7 @@ def test_a_fact_answer_reports_the_fact_path(monkeypatch, facts_on):
 
     assert kind == "answer"
     assert path == "fact"
-    assert text.startswith("Fee for DTI business name registration:")
+    assert text.startswith("Fee — DTI business name registration:")
 
 
 def test_a_penalty_fact_answer_reports_its_own_path(monkeypatch, facts_on):

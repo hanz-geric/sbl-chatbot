@@ -56,7 +56,7 @@ def test_la_trinidad_uses_the_la_trinidad_permit_facts():
     permit = [step for step in la_trinidad if step["name"] == "La Trinidad business permit"]
 
     assert permit, [step["name"] for step in la_trinidad]
-    assert permit[0]["lines"] == ["Office for La Trinidad business permit: La Trinidad Municipal Hall."]
+    assert permit[0]["lines"] == ["Office — La Trinidad business permit:\nLa Trinidad Municipal Hall"]
     assert "Mayor's Permit" not in [step["name"] for step in la_trinidad]
 
 
@@ -76,14 +76,14 @@ def test_every_line_comes_from_a_fact_and_carries_its_source():
 
     for step in steps(sells_food=True):
         for line in step["lines"]:
-            assert any(line.endswith(value + ".") for value in values), line
+            assert any(line.endswith(value) for value in values), line
         if step["lines"]:
             assert step["sources"] and step["sources"][0]["checked"] == "2026-11-24"
 
 
 def test_a_step_whose_fact_is_uncovered_names_where_to_ask():
-    # #80: without this the checklist read "Fee for barangay clearance: The fee is not covered
-    # in the knowledge base..." as if it were the fee.
+    # #80: without this the checklist read "Fee — barangay clearance:\nThe fee is not covered
+    # in the knowledge base" as if it were the fee.
     uncovered = [f for f in FACTS if f["entity"] != "barangay clearance"] + [
         {"id": "F014", "entity": "barangay clearance", "aliases": [], "attribute": "fee",
          "covered": False, "value": "the barangay hall where the business is located",

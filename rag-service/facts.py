@@ -69,16 +69,10 @@ MAIN_ATTRIBUTES = ["fee", "office", "requirements"]
 # the question names what the value is about. Answering them here too would drop that check
 # and label a business-tax surcharge as a permit's penalty, so this path leaves them alone.
 ATTRIBUTES_ELSEWHERE = ["penalty"]
-FRAMES = {
-    "fee": "Fee for {entity}: {value}.",
-    "office": "Office for {entity}: {value}.",
-    "requirements": "Requirements for {entity}: {value}.",
-    "eligibility": "Eligibility for {entity}: {value}.",
-    "validity": "Validity for {entity}: {value}.",
-    "processing_time": "Processing time for {entity}: {value}.",
-    "penalty": "Penalty for {entity}: {value}.",
-    "how_to_apply": "To apply for {entity}: {value}.",
-}
+# "Pure retrieval": the assistant adds no prose of its own. A fact renders as a label built
+# from the record's own entity and attribute fields, then the value exactly as facts.json
+# holds it -- no connective wording ("Fee for X is ...") and no added full stop.
+LABEL = "{attribute} — {entity}:"
 # A fact can record that the knowledge base does not have the value (#80). Its `value` then
 # holds where to ask, and the assistant declines instead of filling a frame: answering
 # "Fee for barangay clearance: the fee is not covered..." reads like a fee and is counted as
@@ -175,10 +169,12 @@ def fill_frame(record):
     if record.get("covered") is False:
         return UNCOVERED_FRAME.format(attribute=ATTRIBUTE_NAMES[record["attribute"]],
                                      entity=record["entity"], value=str(record["value"]).rstrip(". "))
+    label = LABEL.format(attribute=ATTRIBUTE_NAMES[record["attribute"]].capitalize(),
+                         entity=record["entity"])
     value = record["value"]
     if isinstance(value, list):
-        return FRAMES[record["attribute"]].split(":")[0].format(entity=record["entity"]) + ":\n" + "\n".join("* " + item for item in value)
-    return FRAMES[record["attribute"]].format(entity=record["entity"], value=str(value).rstrip(". "))
+        return label + "\n" + "\n".join("* " + item for item in value)
+    return label + "\n" + str(value)
 
 
 def fact_answer(question, records=None, find_source=None):
@@ -230,4 +226,4 @@ def fact_answer(question, records=None, find_source=None):
             sources.append({**source, "checked": record["checked"]})
         else:
             known["checked"] = min(known["checked"], record["checked"])
-    return "\n".join(fill_frame(record) for record in used), sources, kind
+    return "\n\n".join(fill_frame(record) for record in used), sources, kind
