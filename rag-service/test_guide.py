@@ -65,7 +65,11 @@ def test_another_benguet_town_never_shows_a_baguio_fact():
     # Baguio permit office must not appear for a town that is not Baguio (#60's scope rule).
     other = steps(location="Benguet")
 
-    assert [step["name"] for step in other][2] == "Business permit from your municipal hall"
+    # The knowledge base has no permit facts for a Benguet town that is not La Trinidad,
+    # so the step names the permit and says so. Naming an office here would be our claim,
+    # not a retrieved one.
+    assert [step["name"] for step in other][2] == "Business permit"
+    assert other[2]["lines"] == ["Details for this step are not in the knowledge base."]
     shown = " ".join(line for step in other for line in step["lines"])
     assert "Baguio" not in shown
     assert other[1]["lines"] == []   # the barangay fee on file is Baguio-only
