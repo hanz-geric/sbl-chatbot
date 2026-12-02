@@ -376,34 +376,46 @@ def with_related(sources, used, results):
     return sources + unique_sources(unused, related=True)[:MAX_RELATED]
 
 
-def answer(question):
-    """Answer a question from the knowledge base.
+def answer_with_path(question):
+    """Answer a question from the knowledge base, saying which path produced the answer.
 
-    Returns (text, sources, kind), where kind is "answer" or "no_match". The answer is the
-    best passage as written: there is no model (see issue #48).
+    Returns (text, sources, kind, path). `kind` is "answer", "no_match" or "off_topic".
+    `path` is where an answer came from, for #57's scoring: "penalty_fact", "fact" or
+    "passages", and "" for a reply that is not an answer. This is the one place that
+    decides, so nothing else has to work it out again.
     """
-    fact_answer = answer_from_penalty_fact(question)
-    if fact_answer:
-        return fact_answer
+    penalty = answer_from_penalty_fact(question)
+    if penalty:
+        return penalty[0], penalty[1], penalty[2], "penalty_fact"
     if is_vague_follow_up(question):
-        return no_match_for(None), [], "no_match"
+        return no_match_for(None), [], "no_match", ""
 
     with_distance = search_with_distance(question)
     results = [doc for doc, _ in with_distance]
     best = with_distance[0][1] if with_distance else None
 
     if is_off_topic(question, best):
-        return OFF_TOPIC_REPLY, [], "off_topic"
+        return OFF_TOPIC_REPLY, [], "off_topic", ""
     # A question the facts cover gets the exact value from facts.json (#60); otherwise the passages answer.
     fact_result = facts.fact_answer(question, FACT_RECORDS, find_source)
     if fact_result:
-        return with_advisory(fact_result[0], question, results[0] if results else None), fact_result[1], "answer"
+        text = with_advisory(fact_result[0], question, results[0] if results else None)
+        return text, fact_result[1], "answer", "fact"
     if not results:
-        return no_match_for(None), [], "no_match"
+        return no_match_for(None), [], "no_match", ""
     if results[0].metadata.get("section", "").startswith("08.3"):
-        return no_match_for(results[0]), [], "no_match"
+        return no_match_for(results[0]), [], "no_match", ""
     if best is not None and best > ANSWER_DISTANCE:
-        return no_match_for(results[0]), [], "no_match"
+        return no_match_for(results[0]), [], "no_match", ""
     text, used = combine_best_units(question, results[:MAX_PASSAGES])
     text = with_advisory(text, question, results[0])
-    return text, with_related(unique_sources(used), used, results), "answer"
+    return text, with_related(unique_sources(used), used, results), "answer", "passages"
+
+
+def answer(question):
+    """Answer a question from the knowledge base.
+
+    Returns (text, sources, kind). Use answer_with_path() when the path matters too.
+    """
+    text, sources, kind, _ = answer_with_path(question)
+    return text, sources, kind
