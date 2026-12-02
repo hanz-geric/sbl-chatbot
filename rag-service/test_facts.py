@@ -139,6 +139,22 @@ def test_la_trinidad_in_the_question_picks_the_la_trinidad_fact():
     assert ask("Where is the business permit office?", [trinidad, baguio])[0].endswith("Baguio City Hall")
 
 
+def test_a_benguet_town_by_name_never_gets_the_baguio_fact():
+    # Baguio City is its own LGU, not a Benguet town, so an owner in Itogon or Mankayan must
+    # not be sent to Baguio City Hall. Only "baguio" and "la trinidad" used to be recognised,
+    # so every other town in the province fell through to the Baguio fact.
+    baguio = fact(**PERMIT, attribute="office", value="Baguio City Hall")
+    province = fact(**{**PERMIT, "id": "F011", "scope": "Benguet", "source_id": "K060"},
+                    attribute="office", value="Your municipal hall")
+
+    for town in ["Itogon", "Mankayan", "Tublay", "Kapangan", "Bokod"]:
+        answer = ask(f"Where is the business permit office in {town}?", [baguio, province])
+        assert answer[0].endswith("Your municipal hall"), town
+
+    # A Benguet town with only a Baguio fact on file goes to the passages instead.
+    assert ask("Where is the business permit office in Itogon?", [baguio]) is None
+
+
 def test_without_a_local_fact_the_nationwide_fact_is_used_and_another_town_is_not():
     nationwide = fact(**{**PERMIT, "scope": "nationwide"}, attribute="office", value="Any city hall")
     trinidad = fact(**{**PERMIT, "id": "F011", "scope": "La Trinidad", "source_id": "K060"}, attribute="office", value="La Trinidad Municipal Hall")

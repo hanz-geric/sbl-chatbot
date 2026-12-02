@@ -105,7 +105,19 @@ SCOPES_FOR_PLACE = {
 }
 # Where the question names no place, answer for Baguio City, the assistant's own city.
 FALLBACK_SCOPES = ["Baguio City", "nationwide", "CAR", "Benguet"]
-PLACE_WORDS = {"La Trinidad": "la trinidad", "Baguio City": "baguio", "Benguet": "benguet", "CAR": "cordillera"}
+# Each place is named by any of these words. Benguet lists its municipalities: a question
+# naming one used to match no place at all and fall back to Baguio City, so an owner in
+# Itogon was sent to Baguio City Hall -- a different LGU. La Trinidad keeps its own entry
+# because it has facts of its own and is more specific than the province.
+PLACE_WORDS = {
+    "La Trinidad": ["la trinidad"],
+    "Baguio City": ["baguio"],
+    # "tuba" and "atok" are words in their own right; matching one only narrows the scope
+    # to the province the question is already about, so a false match costs nothing.
+    "Benguet": ["benguet", "itogon", "tuba", "sablan", "kapangan", "kibungan", "bakun",
+                "mankayan", "buguias", "atok", "kabayan", "bokod", "tublay"],
+    "CAR": ["cordillera"],
+}
 # Most specific first: "Baguio City and Benguet" is about Baguio City.
 PLACE_SPECIFICITY = ["La Trinidad", "Baguio City", "Benguet", "CAR"]
 
@@ -160,7 +172,9 @@ def pick_for_place(place, candidates):
 
 
 def pick_fact(question, candidates):
-    named = [scope for scope, word in PLACE_WORDS.items() if f" {word} " in f" {question} "]
+    padded = f" {question} "
+    named = [scope for scope, words in PLACE_WORDS.items()
+             if any(f" {word} " in padded for word in words)]
     place = next((scope for scope in PLACE_SPECIFICITY if scope in named), None)
     return pick_for_place(place, candidates)
 
