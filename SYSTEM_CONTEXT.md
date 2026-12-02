@@ -485,9 +485,9 @@ Very short context-dependent follow-ups such as "how long," "when," "tell me," "
 
 ### Source format
 
-Sources are stored as JSON in `messages.sources`.
+Sources are stored as a JSON list in `messages.sources`.
 
-A knowledge-base source has this structure:
+Each source object has this structure:
 
 ```json
 {
@@ -495,11 +495,16 @@ A knowledge-base source has this structure:
     "status": "VERIFIED",
     "url": "https://...",
     "checked": "2026-11-24",
-    "related": true
+    "related": true,
+    "path": "knowledge_base"
 }
 ```
 
-`checked` is present when the passage or fact has a date, always as `YYYY-MM-DD`. `related` is present and `true` only for a passage the answer did not use (#56).
+- `title`, `status`, and `url` describe the source passage.
+- `checked` is present when the passage or fact has a date, always as `YYYY-MM-DD`.
+- `related` is present and `true` only for a passage the answer did not use (#56).
+- `path` identifies the origin of the answer. It is `"facts"` for answers from `facts.json` and `"knowledge_base"` for answers from retrieved passages. The same path is added to each source saved for that answer.
+- Older saved messages may not have `path`; the chat template still displays their source information without an origin label.
 
 Sources must come from knowledge-base document metadata. Do not create sources from generated or invented content.
 
@@ -538,7 +543,7 @@ CREATE TABLE IF NOT EXISTS conversations (
 )
 ```
 
-- `sources` stores a JSON list of source objects or `NULL`.
+- `sources` stores a JSON list of source objects or `NULL`. The answer origin (`path`: `"facts"` or `"knowledge_base"`) is stored inside each source object; no additional database column is required. Older source objects without `path` remain supported.
 - `messages.session_id` holds the conversation id.
 - The `conversations` row identifies the browser owner and stores the 40-character title from the first question.
 - Chat history is separated by conversation, and delete operations require both conversation id and owner.

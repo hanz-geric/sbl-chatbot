@@ -143,12 +143,15 @@ def messages_html(tmp_path, monkeypatch, sources):
     return client.get("/messages").get_data(as_text=True)
 
 
-def test_sources_are_collapsed_with_a_count_and_no_status_tag(tmp_path, monkeypatch):
+def test_answer_card_shows_main_sources_without_status_tags(
+    tmp_path, monkeypatch
+):
     html = messages_html(tmp_path, monkeypatch, [
         {
             "title": "BNRS FAQ",
             "status": "VERIFIED, AUTO-EXTRACTED",
             "url": "https://bnrs.dti.gov.ph/faq",
+            "checked": "2026-11-30",
         },
         {
             "title": "DTI programs",
@@ -157,8 +160,10 @@ def test_sources_are_collapsed_with_a_count_and_no_status_tag(tmp_path, monkeypa
         },
     ])
 
-    assert "<details" in html
-    assert "<summary>Sources (2)</summary>" in html
+    assert 'class="answer-card"' in html
+    assert "From:" in html
+    assert "BNRS FAQ" in html
+    assert "DTI programs" in html
     assert "VERIFIED" not in html
 
 
@@ -503,3 +508,91 @@ def test_the_guided_checklist_refuses_a_choice_it_does_not_know(client):
 
     assert response.get_json()["status"] == "failed"
     assert app.get_messages("owner-a") == []
+
+def test_answer_message_renders_card_with_main_source_and_checked_date(
+    tmp_path, monkeypatch
+):
+    html = messages_html(tmp_path, monkeypatch, [
+        {
+            "title": "BNRS FAQ",
+            "url": "https://bnrs.dti.gov.ph/faq",
+            "checked": "2026-11-30",
+            "path": "knowledge_base",
+        },
+    ])
+
+    assert 'class="answer-card"' in html
+    assert "From:" in html
+    assert "BNRS FAQ" in html
+    assert "(checked 2026-11-30)" in html
+
+def test_no_match_message_stays_plain_bubble(tmp_path, monkeypatch):
+    html = messages_html(tmp_path, monkeypatch, [])
+
+    assert 'class="answer-card"' not in html
+    assert 'class="bot"' in html
+
+def test_off_topic_message_stays_plain_bubble(tmp_path, monkeypatch):
+    html = messages_html(tmp_path, monkeypatch, [])
+
+    assert 'class="answer-card"' not in html
+    assert 'class="bot"' in html
+
+def test_knowledge_base_answer_shows_correct_source_label(tmp_path, monkeypatch):
+    html = messages_html(tmp_path, monkeypatch, [
+        {
+            "title": "DTI Business Name Registration",
+            "url": "https://bnrs.dti.gov.ph/",
+            "checked": "2026-11-30",
+            "path": "knowledge_base",
+        },
+    ])
+
+    assert "From the knowledge base" in html
+
+def test_facts_answer_shows_correct_source_label(tmp_path, monkeypatch):
+    html = messages_html(tmp_path, monkeypatch, [
+        {
+            "title": "Business Name Registration Fact",
+            "url": "https://bnrs.dti.gov.ph/",
+            "checked": "2026-11-30",
+            "path": "facts",
+        },
+    ])
+
+    assert "From the facts" in html
+
+def test_answer_card_separates_related_official_pages(tmp_path, monkeypatch):
+    html = messages_html(tmp_path, monkeypatch, [
+        {
+            "title": "DTI Business Name Registration",
+            "url": "https://bnrs.dti.gov.ph/",
+            "checked": "2026-11-30",
+            "path": "knowledge_base",
+        },
+        {
+            "title": "DTI Official Website",
+            "url": "https://www.dti.gov.ph/",
+            "checked": "2026-11-29",
+            "related": True,
+            "path": "knowledge_base",
+        },
+    ])
+
+    assert "From:" in html
+    assert "DTI Business Name Registration" in html
+    assert "Related official pages" in html
+    assert "DTI Official Website" in html
+    assert "<details" in html
+
+def test_old_saved_answer_without_path_still_renders_source(tmp_path, monkeypatch):
+    html = messages_html(tmp_path, monkeypatch, [
+        {
+            "title": "DTI Business Name Registration",
+            "url": "https://bnrs.dti.gov.ph/",
+            "checked": "2026-11-24",
+        },
+    ])
+
+    assert "DTI Business Name Registration" in html
+    assert "(checked 2026-11-24)" in html

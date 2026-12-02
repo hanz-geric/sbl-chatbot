@@ -1,3 +1,4 @@
+
 {% if not messages %}
     <div class="bot welcome">
         <div class="text">Hi! I answer questions about starting and running a small business or livelihood in Baguio City and Benguet. Try one of these:</div>
@@ -7,31 +8,82 @@
         <div><button type="button" id="guideStart" class="guide-start">Start a business</button></div>
     </div>
 {% endif %}
+
 {% for msg in messages %}
     <div class="{{ msg.role }}">
-        {% if msg.role == "bot" %}
+        {% if msg.role == "bot" and msg.sources %}
+            {% set main_sources = msg.sources | rejectattr("related") | list %}
+            {% set related_sources = msg.sources | selectattr("related") | list %}
+
+            <div class="answer-card">
+                {% if main_sources and main_sources[0].path == "facts" %}
+                    <div class="answer-label">From the facts</div>
+                {% elif main_sources and main_sources[0].path == "knowledge_base" %}
+                    <div class="answer-label">From the knowledge base</div>
+                {% endif %}
+
+                <div class="text answer-text">{{ msg.content|answer }}</div>
+
+                {% if main_sources %}
+                    <div class="answer-source">
+                        <strong>From:</strong>
+                        {% if main_sources[0].url %}
+                            <a href="{{ main_sources[0].url }}" target="_blank" rel="noopener noreferrer">{{ main_sources[0].title|source_title }}</a>
+                        {% else %}
+                            {{ main_sources[0].title|source_title }}
+                        {% endif %}
+                        {% if main_sources[0].checked %}
+                            <span class="checked">(checked {{ main_sources[0].checked }})</span>
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                {% if main_sources|length > 1 %}
+                    <div class="answer-source other-sources">
+                        <strong>Other sources:</strong>
+                        <ul>
+                            {% for source in main_sources[1:] %}
+                                <li>
+                                    {% if source.url %}
+                                        <a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title|source_title }}</a>
+                                    {% else %}
+                                        {{ source.title|source_title }}
+                                    {% endif %}
+                                    {% if source.checked %}
+                                        <span class="checked">(checked {{ source.checked }})</span>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
+
+                {% if related_sources %}
+                    <details class="related-pages">
+                        <summary>Related official pages</summary>
+                        <ul>
+                            {% for source in related_sources %}
+                                <li>
+                                    {% if source.url %}
+                                        <a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title|source_title }}</a>
+                                    {% else %}
+                                        {{ source.title|source_title }}
+                                    {% endif %}
+                                    {% if source.checked %}
+                                        <span class="checked">(checked {{ source.checked }})</span>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                {% endif %}
+            </div>
+        {% elif msg.role == "bot" %}
             <div class="text">{{ msg.content|answer }}</div>
         {% else %}
             <div class="text">{{ msg.content }}</div>
         {% endif %}
-        {% if msg.role == "bot" and msg.sources %}
-            <details class="sources">
-                <summary>Sources ({{ msg.sources|length }})</summary>
-                <ul>
-                    {% for source in msg.sources %}
-                        <li>
-                            {% if source.url %}
-                                <a href="{{ source.url }}" target="_blank">{{ source.title|source_title }}</a>
-                            {% else %}
-                                {{ source.title|source_title }}
-                            {% endif %}
-                            {% if source.related %}<span class="related">Related</span>{% endif %}
-                            {% if source.checked %}<span class="checked">(checked {{ source.checked }})</span>{% endif %}
-                        </li>
-                    {% endfor %}
-                </ul>
-            </details>
-        {% endif %}
+
         {% if msg.role == "bot" and msg.response_time %}
             <div class="sources">Answered in {{ msg.response_time }} s</div>
         {% endif %}
