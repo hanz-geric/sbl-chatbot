@@ -700,3 +700,15 @@ def test_answer_still_returns_three_values(found):
 
     assert len(result) == 3
     assert result == answer_module.answer_with_path("How often do I renew my registration?")[:3]
+
+
+def test_a_numbered_step_keeps_its_text(found):
+    # "Benguet: 1." then "Choose New Registration..." on the next line read as two fragments;
+    # a number and its full stop are a list marker, not the end of a sentence (#61).
+    found([passage("K003", "01.2 DTI registration",
+                   "Steps on BNRS for sole proprietors: 1. Choose New Registration and fill in owner details.",
+                   section="01.2")])
+
+    text, _, _ = answer("How do I register my business name with DTI?")
+
+    assert "1. Choose New Registration and fill in owner details." in text

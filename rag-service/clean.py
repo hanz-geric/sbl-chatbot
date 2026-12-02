@@ -9,6 +9,8 @@ def clean_context(text):
     text = str(text or "")
     text = re.sub(r"\n?\(Status:[^)]*\)", "", text, flags=re.I)
     text = re.sub(r"\n?Source: sections [^\n]*of this knowledge base[^\n]*", "", text)
+    # The passage's own source line is shown by the answer card instead (#61).
+    text = re.sub(r"(?m)^\s*Source: https?://[^\n]*$", "", text)
     # The title's own section number, on the first line only.
     text = re.sub(r"^\d\d(?:\.\d+[A-Z]?)?\s+", "", text)
     # On later lines a bare two-digit number is content ("60 : 40", "31 December"),

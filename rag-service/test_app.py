@@ -43,8 +43,8 @@ def test_ask_saves_answer_with_sources_and_seconds(client, monkeypatch):
 
     monkeypatch.setattr(
         app,
-        "answer",
-        lambda question: ("DTI registration information.", sources, "answer"),
+        "answer_with_path",
+        lambda question: ("DTI registration information.", sources, "answer", "passages"),
     )
 
     response = client.post(
@@ -57,15 +57,16 @@ def test_ask_saves_answer_with_sources_and_seconds(client, monkeypatch):
 
     [bot] = bot_messages()
     assert bot["content"] == "DTI registration information."
-    assert json.loads(bot["sources"]) == sources
+    # #61 saves the path alongside the sources so the card can label the answer.
+    assert json.loads(bot["sources"]) == {"path": "passages", "items": sources}
     assert bot["response_time"] is not None
 
 
 def test_ask_saves_no_match_without_sources(client, monkeypatch):
     monkeypatch.setattr(
         app,
-        "answer",
-        lambda question: (NO_RESULTS_REPLY, [], "no_match"),
+        "answer_with_path",
+        lambda question: (NO_RESULTS_REPLY, [], "no_match", ""),
     )
 
     response = client.post(
@@ -157,8 +158,10 @@ def test_sources_are_collapsed_with_a_count_and_no_status_tag(tmp_path, monkeypa
         },
     ])
 
-    assert "<details" in html
-    assert "<summary>Sources (2)</summary>" in html
+    assert 'class="answer-card"' in html
+    assert "From:" in html
+    assert ">BNRS FAQ</a>" in html
+    assert "and 1 more" in html
     assert "VERIFIED" not in html
 
 
@@ -190,8 +193,8 @@ def test_section_numbers_are_removed_from_source_titles(tmp_path, monkeypatch):
 def test_new_chat_starts_empty_and_keeps_old_messages(client, monkeypatch):
     monkeypatch.setattr(
         app,
-        "answer",
-        lambda question: ("Answer.", [], "no_match"),
+        "answer_with_path",
+        lambda question: ("Answer.", [], "no_match", ""),
     )
 
     client.post("/ask", data={"question": "First chat question"})
@@ -216,8 +219,8 @@ def test_new_chat_starts_empty_and_keeps_old_messages(client, monkeypatch):
 def test_delete_chat_removes_only_current_chat_and_row(client, monkeypatch):
     monkeypatch.setattr(
         app,
-        "answer",
-        lambda question: ("Answer.", [], "no_match"),
+        "answer_with_path",
+        lambda question: ("Answer.", [], "no_match", ""),
     )
 
     client.post("/ask", data={"question": "Delete me"})
@@ -283,8 +286,8 @@ def test_browser_cannot_delete_another_owner_conversation(client):
 def test_first_question_creates_conversation_with_40_character_title(client, monkeypatch):
     monkeypatch.setattr(
         app,
-        "answer",
-        lambda question: ("Answer.", [], "no_match"),
+        "answer_with_path",
+        lambda question: ("Answer.", [], "no_match", ""),
     )
     question = "A" * 50
 
@@ -503,3 +506,64 @@ def test_the_guided_checklist_refuses_a_choice_it_does_not_know(client):
 
     assert response.get_json()["status"] == "failed"
     assert app.get_messages("owner-a") == []
+
+
+# The answer card (#61).
+
+
+def saved(path, sources):
+    return json.dumps({"path": path, "items": sources})
+
+
+def rendered(client):
+    """The page with runs of whitespace collapsed, so assertions read like the page does."""
+    return " ".join(client.get("/messages").get_data(as_text=True).split())
+
+
+FACT_SOURCES = [{"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": "", "checked": "2026-11-24"},
+                {"title": "BNRS FAQ", "status": "VERIFIED", "url": "https://bnrs.dti.gov.ph/faq", "related": True}]
+
+
+def test_an_answer_renders_a_card_with_where_it_came_from(client):
+    sign_in(client, "owner-a")
+    app.save_message("owner-a", "bot", "Fee for DTI business name registration: PHP 500.", saved("fact", FACT_SOURCES))
+
+    html = rendered(client)
+
+    assert 'class="answer-card"' in html
+    assert "From: DTI business name registration" in html
+    assert "(checked 2026-11-24)" in html
+    assert "Related official pages" in html
+    assert 'href="https://bnrs.dti.gov.ph/faq"' in html
+
+
+def test_the_card_says_which_path_answered(client):
+    sign_in(client, "owner-a")
+    app.save_message("owner-a", "bot", "Fee for DTI: PHP 500.", saved("fact", FACT_SOURCES))
+    app.save_message("owner-a", "bot", "Renewal runs every January.", saved("passages", FACT_SOURCES))
+
+    html = client.get("/messages").get_data(as_text=True)
+
+    assert "From the facts" in html
+    assert "From the knowledge base" in html
+
+
+def test_a_decline_is_a_plain_bubble_with_no_card(client):
+    sign_in(client, "owner-a")
+    app.save_message("owner-a", "bot", "I can only help with small business and livelihood questions.", None)
+
+    html = client.get("/messages").get_data(as_text=True)
+
+    assert 'class="answer-card"' not in html
+    assert "From:" not in html
+
+
+def test_a_message_saved_before_the_card_still_renders(client):
+    sign_in(client, "owner-a")
+    # Rows written before #61 hold a plain JSON list with no path.
+    app.save_message("owner-a", "bot", "Register with DTI.", json.dumps(FACT_SOURCES))
+
+    html = rendered(client)
+
+    assert "Register with DTI." in html
+    assert "From: DTI business name registration" in html
