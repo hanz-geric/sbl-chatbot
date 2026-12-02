@@ -34,6 +34,10 @@ def check_facts(records, index_ids, left_out_ids=()):
             problems.append(f"{record['id']} ({record['entity']}): attribute {record['attribute']} is not one of {', '.join(ATTRIBUTES)}")
         if record["scope"] not in SCOPES:
             problems.append(f"{record['id']} ({record['entity']}): scope {record['scope']} is not one of {', '.join(SCOPES)}")
+        if "covered" in record and not isinstance(record["covered"], bool):
+            problems.append(f"{record['id']} ({record['entity']}): covered must be true or false")
+        if record.get("covered") is False and not str(record.get("value", "")).strip():
+            problems.append(f"{record['id']} ({record['entity']}): an uncovered fact needs a value naming where to ask")
         try:
             date.fromisoformat(record["checked"])
         except ValueError:
@@ -75,6 +79,16 @@ FRAMES = {
     "penalty": "Penalty for {entity}: {value}.",
     "how_to_apply": "To apply for {entity}: {value}.",
 }
+# A fact can record that the knowledge base does not have the value (#80). Its `value` then
+# holds where to ask, and the assistant declines instead of filling a frame: answering
+# "Fee for barangay clearance: the fee is not covered..." reads like a fee and is counted as
+# an answer when it is really a decline.
+UNCOVERED_FRAME = "The {attribute} for {entity} is not in the knowledge base. Please ask {value}."
+ATTRIBUTE_NAMES = {"fee": "fee", "office": "office", "requirements": "requirements",
+                   "eligibility": "eligibility", "validity": "validity",
+                   "processing_time": "processing time", "penalty": "penalty",
+                   "how_to_apply": "steps to apply"}
+
 # Facts hold fees, offices and the like, not explanations, so these questions go to the passages.
 DESCRIPTIVE_WORDS = r"\bbenefits?\b|\badvantages?\b|\bwhat is\b|\bwhat are\b|\bexplain\b|\bdescribe\b|\bmeans?\b"
 # A yes/no question needs a passage that says yes or no. "Do I need a business permit for an
@@ -153,6 +167,9 @@ def pick_fact(question, candidates):
 
 
 def fill_frame(record):
+    if record.get("covered") is False:
+        return UNCOVERED_FRAME.format(attribute=ATTRIBUTE_NAMES[record["attribute"]],
+                                     entity=record["entity"], value=str(record["value"]).rstrip(". "))
     value = record["value"]
     if isinstance(value, list):
         return FRAMES[record["attribute"]].split(":")[0].format(entity=record["entity"]) + ":\n" + "\n".join("* " + item for item in value)
@@ -160,7 +177,12 @@ def fill_frame(record):
 
 
 def fact_answer(question, records=None, find_source=None):
-    """(text, sources) built from facts.json, or None when the facts don't cover the question."""
+    """(text, sources, kind) built from facts.json, or None when the facts say nothing.
+
+    `kind` is "answer" normally, and "no_match" when every fact the question asked for is
+    marked uncovered (#80): the knowledge base knows it does not have the value, which is
+    better than letting a passage guess, but it is a decline and not an answer.
+    """
     records = load_facts() if records is None else records
     asked = normalize(question)
     entities = entity_matches(asked, records)
@@ -186,8 +208,12 @@ def fact_answer(question, records=None, find_source=None):
                 return None
             used.append(record)
 
+    # An uncovered fact contributes its "ask here instead" line but no source.
+    covered = [record for record in used if record.get("covered") is not False]
+    kind = "answer" if covered else "no_match"
+
     sources = []
-    for record in used:
+    for record in covered:
         source = find_source(record["source_id"])
         if source is None:
             # This index does not have the fact's passage, so the passages answer instead.
@@ -197,4 +223,4 @@ def fact_answer(question, records=None, find_source=None):
             sources.append({**source, "checked": record["checked"]})
         else:
             known["checked"] = min(known["checked"], record["checked"])
-    return "\n".join(fill_frame(record) for record in used), sources
+    return "\n".join(fill_frame(record) for record in used), sources, kind

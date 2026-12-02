@@ -79,3 +79,19 @@ def test_every_line_comes_from_a_fact_and_carries_its_source():
             assert any(line.endswith(value + ".") for value in values), line
         if step["lines"]:
             assert step["sources"] and step["sources"][0]["checked"] == "2026-11-24"
+
+
+def test_a_step_whose_fact_is_uncovered_names_where_to_ask():
+    # #80: without this the checklist read "Fee for barangay clearance: The fee is not covered
+    # in the knowledge base..." as if it were the fee.
+    uncovered = [f for f in FACTS if f["entity"] != "barangay clearance"] + [
+        {"id": "F014", "entity": "barangay clearance", "aliases": [], "attribute": "fee",
+         "covered": False, "value": "the barangay hall where the business is located",
+         "scope": "nationwide", "source_id": "K040", "checked": "2026-11-24"}]
+
+    step = [s for s in guide.checklist("sole", False, "Baguio City", uncovered, find_source)
+            if s["name"] == "barangay clearance"][0]
+
+    assert step["lines"] == ["The fee for barangay clearance is not in the knowledge base. "
+                             "Please ask the barangay hall where the business is located."]
+    assert step["sources"] == []

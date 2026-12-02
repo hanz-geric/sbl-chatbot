@@ -98,7 +98,14 @@ def find_source(source_id):
 
 
 def ask(question, records):
-    return facts.fact_answer(question, records, find_source)
+    """(text, sources) for the tests that predate the kind (#80)."""
+    result = facts.fact_answer(question, records, find_source)
+    return result if result is None else result[:2]
+
+
+def ask_kind(question, records):
+    result = facts.fact_answer(question, records, find_source)
+    return None if result is None else result[2]
 
 
 PERMIT = dict(id="F010", entity="Mayor's Permit", aliases=["business permit", "permit to operate"], scope="Baguio City", source_id="K045", checked="2026-11-27")
@@ -245,3 +252,52 @@ def test_a_penalty_question_is_left_to_the_guarded_penalty_path():
 
     assert ask("What is the penalty for a late Mayor's Permit renewal?", [penalty]) is None
     assert ask("What is the surcharge for a late business permit?", [penalty]) is None
+
+
+# Facts marked "not covered" (#80): the value holds where to ask, not a fee.
+
+
+UNCOVERED = dict(id="F014", entity="barangay clearance", aliases=["barangay business clearance"],
+                 attribute="fee", scope="nationwide", source_id="K005", checked="2026-11-29",
+                 covered=False, value="the barangay hall of the barangay where the business is located")
+
+
+def test_an_uncovered_fact_declines_and_names_where_to_ask():
+    text, sources = ask("How much is the barangay clearance fee in Baguio?", [dict(UNCOVERED)])
+
+    assert text == ("The fee for barangay clearance is not in the knowledge base. "
+                    "Please ask the barangay hall of the barangay where the business is located.")
+    assert sources == []
+
+
+def test_a_covered_fact_is_unaffected():
+    assert ask("How much is DTI business name registration?", [fact()])[0].startswith("Fee for DTI")
+    assert ask("How much is DTI business name registration?", [fact(covered=True)])[0].startswith("Fee for DTI")
+
+
+def test_validation_rejects_a_bad_covered_value():
+    assert facts.check_facts([fact(covered="no")], {"K005"}) != []
+    assert facts.check_facts([dict(UNCOVERED, value="")], {"K005"}) != []
+    assert facts.check_facts([dict(UNCOVERED)], {"K005"}) == []
+
+
+def test_an_uncovered_fact_is_a_decline_not_an_answer():
+    assert ask_kind("How much is the barangay clearance fee?", [dict(UNCOVERED)]) == "no_match"
+    assert ask_kind("How much is DTI business name registration?", [fact()]) == "answer"
+
+
+def test_a_question_with_one_covered_and_one_uncovered_fact_answers_what_it_can():
+    # The knowledge base knows it lacks the fee, which beats letting a passage guess, so the
+    # covered line is answered and the uncovered one says where to ask (#80).
+    office = fact(id="F015", entity="barangay clearance", aliases=["barangay business clearance"],
+                  attribute="office", value="The barangay hall where the business is located", source_id="K045")
+
+    text, sources = ask("What is the barangay clearance fee and office?", [dict(UNCOVERED), office])
+
+    assert text.split("\n") == [
+        "The fee for barangay clearance is not in the knowledge base. "
+        "Please ask the barangay hall of the barangay where the business is located.",
+        "Office for barangay clearance: The barangay hall where the business is located.",
+    ]
+    assert [source["title"] for source in sources] == ["02.1 Where to apply"]
+    assert ask_kind("What is the barangay clearance fee and office?", [dict(UNCOVERED), office]) == "answer"

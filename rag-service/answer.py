@@ -400,6 +400,9 @@ def answer_with_path(question):
     fact_result = facts.fact_answer(question, FACT_RECORDS, find_source)
     if fact_result:
         text = with_advisory(fact_result[0], question, results[0] if results else None)
+        # A fact can say the knowledge base lacks the value: that is a decline (#80).
+        if fact_result[2] == "no_match":
+            return text, [], "no_match", ""
         return text, fact_result[1], "answer", "fact"
     if not results:
         return no_match_for(None), [], "no_match", ""

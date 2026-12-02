@@ -700,3 +700,21 @@ def test_answer_still_returns_three_values(found):
 
     assert len(result) == 3
     assert result == answer_module.answer_with_path("How often do I renew my registration?")[:3]
+
+
+def test_an_uncovered_fact_declines_through_answer(monkeypatch, facts_on):
+    # #80: the fact says the knowledge base lacks the value, so this is a no_match with no
+    # sources and no path, not an answer that happens to read like a decline.
+    source = passage("K005", "01.2 Barangay clearance", "Ask the barangay hall.", section="01.2")
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record(
+        entity="barangay clearance", aliases=["barangay business clearance"], attribute="fee",
+        covered=False, value="the barangay hall of the barangay where the business is located",
+        source_id="K005")])
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(source, 0.5)])
+
+    text, sources, kind, path = answer_module.answer_with_path("How much is the barangay clearance fee?")
+
+    assert (kind, path) == ("no_match", "")
+    assert sources == []
+    assert text.startswith("The fee for barangay clearance is not in the knowledge base.")
