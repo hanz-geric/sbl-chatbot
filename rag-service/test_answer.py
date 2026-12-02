@@ -730,3 +730,33 @@ def test_a_numbered_step_keeps_its_text(found):
     text, _, _ = answer("How do I register my business name with DTI?")
 
     assert "1. Choose New Registration and fill in owner details." in text
+
+
+def test_a_numbered_procedure_stays_in_one_piece(found):
+    # Found by testing: the BNRS steps came back as 1, 2, 4, 5 because the procedure split
+    # into six units and only MAX_UNITS survive. A procedure is one thing, like a table.
+    found([passage("K003", "01.2 DTI registration",
+                   "Steps on BNRS for sole proprietors: 1. Choose New Registration and fill in owner details. "
+                   "2. Pick the territorial scope and check name availability. "
+                   "3. Write down the Reference Code; it is used for all BNRS transactions. "
+                   "4. Fill in the addresses and accept the Undertaking. "
+                   "5. Pay within 7 calendar days or the application is abandoned. "
+                   "6. The certificate is emailed after payment.",
+                   section="01.2")])
+
+    text, _, _ = answer("How do I register a business name on BNRS?")
+
+    for step in ["1. Choose New Registration", "2. Pick the territorial scope",
+                 "3. Write down the Reference Code", "4. Fill in the addresses",
+                 "5. Pay within 7 calendar days", "6. The certificate is emailed"]:
+        assert step in text, step
+
+
+def test_ordinary_sentences_still_split(found):
+    found([passage("K004", "01.2 DTI registration",
+                   "A business name is registered with DTI. The fee depends on the territorial scope. "
+                   "Renewal falls every five years.", section="01.2")])
+
+    text, _, _ = answer("What is the DTI business name fee?")
+
+    assert "The fee depends on the territorial scope." in text

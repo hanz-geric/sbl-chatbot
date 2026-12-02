@@ -36,6 +36,10 @@ TABLE_ROW = re.compile(r"^\s*\|")
 # "**Do I still pay the fee?**" means nothing without the line that answers it.
 QUESTION_LINE = re.compile(r"^\s*\*\*.+\?\*\*\s*$")
 SENTENCE_END = re.compile(r"(?<=[.!?])(?<![0-9]\.)\s+(?=[A-Z0-9\"(])")
+# A numbered procedure is one thing, like a table: scoring its steps separately dropped
+# step 3 of the BNRS steps ("Write down the Reference Code"), because the passage made six
+# units and only MAX_UNITS survive. A line holding 1. and 2. is kept whole.
+NUMBERED_RUN = re.compile(r"(?<![0-9])\b1[.)]\s.*?(?<![0-9])\b2[.)]\s", re.DOTALL)
 
 # Question-type cues (#55). Similarity alone does not always pick the sentence the user
 # wants: for "How much is a DTI business name?" the sentence describing registration can
@@ -279,6 +283,8 @@ def split_units(text):
         if block:
             units.append("\n".join([line] + block))
         elif LIST_ITEM.match(line) or TABLE_ROW.match(line):
+            units.append(line)
+        elif NUMBERED_RUN.search(line):
             units.append(line)
         else:
             units.extend(SENTENCE_END.split(line))
