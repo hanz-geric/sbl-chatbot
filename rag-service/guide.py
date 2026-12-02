@@ -38,6 +38,9 @@ def step_for(entity, location, records, find_source):
         if record is None:
             continue
         lines.append(facts.fill_frame(record))
+        if record.get("covered") is False:
+            # The line says the knowledge base lacks the value, so there is nothing to cite (#80).
+            continue
         source = find_source(record["source_id"])
         if source is not None and source["title"] not in [s["title"] for s in sources]:
             sources.append({**source, "checked": record["checked"]})

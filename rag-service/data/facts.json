@@ -134,7 +134,8 @@
     "entity": "barangay clearance",
     "aliases": ["barangay business clearance", "barangay permit", "barangay hall clearance"],
     "attribute": "fee",
-    "value": "The fee is not covered in the knowledge base. Ask the barangay hall of the barangay where the business is located.",
+    "covered": false,
+    "value": "the barangay hall of the barangay where the business is located",
     "scope": "nationwide",
     "source_id": "K197",
     "checked": "2026-11-29"
@@ -244,7 +245,8 @@
     "entity": "CDA cooperative registration",
     "aliases": ["CDA cooperative", "cooperative registration", "e-CoopRIS"],
     "attribute": "fee",
-    "value": "Name reservation is PHP 100 for 30 days, PHP 200 for 60 days, or PHP 300 for 90 days. This is not the CDA registration fee. The CDA registration fee is not covered.",
+    "covered": false,
+    "value": "the Cooperative Development Authority (CDA)",
     "scope": "nationwide",
     "source_id": "K146",
     "checked": "2026-11-23"

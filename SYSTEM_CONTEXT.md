@@ -384,6 +384,7 @@ Exact values (fees, requirements, offices, and penalties) are stored as **facts*
 - `value` is a string, or a list of strings for `requirements`.
 - `scope` is one of `nationwide`, `Baguio City`, `La Trinidad`, `Benguet`, `CAR`.
 - `aliases` are other names for the thing itself, never ways of asking a question.
+- `covered` is optional and `true` by default. `covered: false` records that the knowledge base does **not** have this value; `value` then holds **where to ask** instead, and the assistant declines (`kind` `no_match`, no sources) rather than filling a frame (#80). Two facts use it: F014 (barangay clearance fee) and F025 (CDA registration fee).
 - `checked` is the date (YYYY-MM-DD) someone checked the value against the source.
 
 `build_index.py` calls `facts.check_facts()` before it touches the index. The build stops, naming each bad fact, when:
