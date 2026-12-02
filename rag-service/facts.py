@@ -81,6 +81,11 @@ DESCRIPTIVE_WORDS = r"\bbenefits?\b|\badvantages?\b|\bwhat is\b|\bwhat are\b|\be
 # online store?" matches the requirements words through "need", but a list of requirements
 # never answers it, and the knowledge base has a passage that does.
 YES_NO_OPENER = r"^(?:do|does|did|is|are|am|can|could|should|must|will|would|may|have|has)\b"
+# Tagalog marks a yes/no question with the particle "ba": "Kailangan ko ba ng business
+# permit?". It also appears in content questions ("Magkano ba ang fee?"), which the facts
+# should still answer, so a question word rules it out.
+TAGALOG_PARTICLE = re.compile(r"\bba\b")
+TAGALOG_QUESTION_WORD = re.compile(r"\b(?:magkano|saan|kailan|paano|ano|anong|sino|bakit|ilan)\b")
 # A fact answers a question about a place only when its scope covers that place. Baguio City
 # and La Trinidad are separate LGUs with their own fees and offices, and Benguet is a province
 # that contains La Trinidad but not Baguio City, so a sibling's fact is never used.
@@ -169,7 +174,9 @@ def fact_answer(question, records=None, find_source=None):
     attributes = [a for a in attributes_asked(asked) if a not in ATTRIBUTES_ELSEWHERE]
     if not attributes and any(a in ATTRIBUTES_ELSEWHERE for a in attributes_asked(asked)):
         return None
-    if re.match(YES_NO_OPENER, asked):
+    yes_no = re.match(YES_NO_OPENER, asked) or (TAGALOG_PARTICLE.search(asked)
+                                                and not TAGALOG_QUESTION_WORD.search(asked))
+    if yes_no:
         return None
     if not attributes and re.search(DESCRIPTIVE_WORDS, asked):
         return None
