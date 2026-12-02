@@ -61,10 +61,15 @@ def test_search_keeps_document_list_for_ebpls_question():
 
 
 def test_search_finds_baguio_mayors_permit_requirements_not_other_towns():
-    found = [d.metadata["id"] for d in retrieval.search("What are the requirements for a Mayor's Permit in Baguio?")]
+    found = retrieval.search("What are the requirements for a Mayor's Permit in Baguio?")
+    ids = [d.metadata["id"] for d in found]
+    sections = [d.metadata["section"] for d in found]
 
-    assert "K047" in found
-    assert "K353" not in found
+    # Baguio's documentary requirements are section 02.3, split across K047 and K048. Which
+    # chunk ranks first moves with the corpus statistics, so the section is what matters here;
+    # K353 is Bokod, and another town's requirements must never answer a Baguio question.
+    assert "02.3" in sections, ids
+    assert "K353" not in ids
 
 
 def test_search_finds_dti_fee_table_for_cost_question():
