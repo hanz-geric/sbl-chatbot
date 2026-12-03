@@ -1,16 +1,27 @@
 """Undated news posts are left out of the index (#71, second rule).
 
-build_index imports LangChain, which loads nothing here, so the three imports get stand-ins.
+build_index imports LangChain. Where LangChain is installed it is used as it is; only where it is
+missing do the three imports get stand-ins. Replacing parts of the real library would break
+test_retrieval.py, which loads the real embedding model in the same test run.
 """
 import sys
 from types import ModuleType
 
-for name in ["langchain_core", "langchain_core.documents", "langchain_huggingface", "langchain_chroma"]:
-    sys.modules.setdefault(name, ModuleType(name))
-sys.modules["langchain_core.documents"].Document = getattr(sys.modules["langchain_core.documents"], "Document",
-                                                            lambda page_content, metadata: (page_content, metadata))
-sys.modules["langchain_huggingface"].HuggingFaceEmbeddings = object
-sys.modules["langchain_chroma"].Chroma = object
+try:
+    import langchain_chroma  # noqa: F401
+    import langchain_core.documents  # noqa: F401
+    import langchain_huggingface  # noqa: F401
+except ImportError:
+    for name in ["langchain_core", "langchain_core.documents", "langchain_huggingface", "langchain_chroma"]:
+        sys.modules[name] = ModuleType(name)
+
+    class Document:
+        def __init__(self, page_content, metadata):
+            self.page_content, self.metadata = page_content, metadata
+
+    sys.modules["langchain_core.documents"].Document = Document
+    sys.modules["langchain_huggingface"].HuggingFaceEmbeddings = object
+    sys.modules["langchain_chroma"].Chroma = object
 
 import build_index  # noqa: E402
 
@@ -28,8 +39,7 @@ NEWS = [chunk("S1", "AGRINegosyo helps fishermen rebuild his livelihood after ty
 
 
 def indexed_ids(scraped):
-    return [doc[1]["id"] if isinstance(doc, tuple) else doc.metadata["id"]
-            for doc in build_index.prepare_chunks([], scraped)["documents"]]
+    return [doc.metadata["id"] for doc in build_index.prepare_chunks([], scraped)["documents"]]
 
 
 def test_an_undated_news_post_about_elsewhere_is_left_out_with_every_chunk():
