@@ -4,7 +4,7 @@ import numpy
 
 import facts
 from clean import clean_context
-from generator import OFF_TOPIC_REPLY
+from replies import OFF_TOPIC_REPLY
 from retrieval import all_docs, embeddings, search, search_with_distance
 
 # Answerable test-set questions fit at or below 1.29; the sixth held-out question
@@ -86,6 +86,38 @@ ALWAYS_OFF_TOPIC = [
     re.compile(r"\bfootball\b", re.IGNORECASE),
     re.compile(r"\bjoke\b", re.IGNORECASE),
 ]
+
+# Insults and profanity, in Tagalog, English and Taglish (found in the browser on 2026-12-03:
+# "potangina mo" was answered with a DA press release). They get the off-topic line and nothing
+# else, even with a question attached, so no passage is ever shown for one. Whole words only, so
+# "tanggapan" and "leche flan" are safe. Words that are only insults when aimed at someone
+# ("stupid", "idiot", "dumb", "hayop", "leche") need "you", "ka" or "bot" next to them, so
+# "sorry for the stupid question" is still answered. To add a word: put it in the right list
+# below and add it to test_an_insult_gets_the_off_topic_line_and_nothing_else.
+INSULT_WORDS = [
+    r"p[uo]t[a@*]ng?\s*[i1*]n[a@*](?:\s*mo)?", r"t[a@*]ng?\s*[i1*]n[a@*](?:\s*mo)?", r"t\*ngina",
+    r"p[uo]ta", r"g[a@*]go", r"ulol", r"bobo", r"tanga", r"tarantado", r"punyeta", r"pakyu",
+    r"inutil", r"hinayupak", r"lintik",
+    r"f[u*]+ck(?:ing|in|er|ers|s|ed)?", r"f\*+k", r"fck(?:ing|in|er)?", r"fuk(?:ing|in|er)?", r"wtf", r"stfu",
+    r"shit(?:s|ty|head)?", r"bullshit",
+    r"bitch\w*", r"asshole", r"damn\s+you",
+    # Death wishes and threats aimed at the assistant.
+    r"mamatay\s+(?:ka|kana|kayo|na\s+kayo)", r"(?:sana|pwede|puwede)\s+(?:ka\s*)?(?:na\s+)?mamatay",
+    r"patayin\s+(?:kita|ka)", r"kill\s+yourself", r"kys", r"go\s+die", r"die\s+bot",
+    # Common joined spellings.
+    r"potaka", r"putaka", r"gagoka", r"gagokaba", r"tangamo", r"tangaka", r"bobomo", r"boboka",
+]
+AIMED_WORDS = [r"stupid", r"idiot", r"dumb", r"useless", r"hayop", r"leche", r"bwisit"]
+INSULT = re.compile(
+    r"(?<![a-z0-9])(?:" + "|".join(INSULT_WORDS) + r")(?![a-z0-9])"
+    r"|(?<![a-z0-9])(?:" + "|".join(AIMED_WORDS) + r")\s+(?:ka|kayo|mo|you|bot)\b"
+    r"|\b(?:you|ur|your|you're|youre)\s+(?:so\s+|such\s+an?\s+|an?\s+)?(?:" + "|".join(AIMED_WORDS) + r")\b",
+    re.IGNORECASE)
+
+
+def is_insult(question):
+    return bool(INSULT.search(question.lower()))
+
 
 VAGUE_FOLLOW_UPS = {
     "how long",
@@ -326,6 +358,37 @@ def no_page_reply(question, found):
     return NO_PAGE_REPLY.format(town=town, office=municipal_office(town))
 
 
+# Categories the search cannot tell apart (#90). An employer of a business and an employer of
+# a kasambahay register differently, but the household-employer pages are about employer
+# registration, so they score well for "Do I have to register my employees with SSS?" and the
+# reader is sent through the wrong process. Like for_place() for towns: a passage whose title
+# puts it in a category is left out when the question names a sibling category and not its own.
+CATEGORIES = {
+    "household employer": {
+        "page": re.compile(r"\bhousehold\b|\bkasambahay\b|\bdomestic\b"),
+        "named": re.compile(r"\bhousehold\b|\bkasambahay\b|\bdomestic\b|\bhelpers?\b|\byaya\b|\bmaids?\b"),
+        "sibling": re.compile(r"\bemployees?\b|\bstaff\b|\bworkers?\b|\bempleyado\b|\bmanggagawa\b"),
+    },
+}
+
+
+def category_of(doc):
+    title = facts.normalize(doc.metadata.get("title", ""))
+    return next((name for name, rule in CATEGORIES.items() if rule["page"].search(title)), None)
+
+
+def for_category(question, pairs):
+    """The passages whose category the question allows."""
+    asked = facts.normalize(question)
+    kept = []
+    for doc, distance in pairs:
+        rule = CATEGORIES.get(category_of(doc))
+        if rule and rule["sibling"].search(asked) and not rule["named"].search(asked):
+            continue
+        kept.append((doc, distance))
+    return kept
+
+
 def office_for(doc):
     """The office to name for a passage: its agency, else the office for its section."""
     if doc is None:
@@ -480,6 +543,37 @@ def combine_best_units(question, passages):
     return "\n".join(([heading] if heading else []) + [unit["text"] for unit in kept]), used
 
 
+# Only answer from a passage that shares the question's subject. Every word of an answer is from
+# the knowledge base, but a page about something else is still a wrong answer: "hello" was
+# answered with whatever scored highest. A passage is kept only if it shares a content word with
+# the question, or a word stem (the first five letters, so "register" meets "registration").
+# Grammar words in English and Tagalog do not count, nor do the words every page here contains.
+NOT_A_SUBJECT = set("""
+    a an the is are am was were be been do does did can could should would will shall may might must
+    have has had i me my we our us you your he she it its they them this that these those of in on at
+    to for from by with about as or and but if so than then there here what which who whom whose when
+    where why how much many long any some all no not yes please tell know get got want need up ok okay
+    hello hi hey thanks thank hmm
+    ba ang ng sa mga na ay ko mo ako ikaw ka siya kami tayo kayo sila po ho pa din rin lang naman nga
+    ito iyan iyon dito doon kung para may meron wala ano sino saan kailan bakit paano magkano ilan
+    gaano ni kay nang pwede puwede gusto kailangan kumusta kamusta
+    lahat pakita ipakita siguro kasi talaga sige oo hindi eh yung yun nyo niyo natin namin ninyo
+    kanila akin iyo atin ka na naman bayan show give list everything
+    business businesses negosyo small owner owners
+""".split())
+
+
+def subject_words(text):
+    return [word for word in facts.normalize(text).split() if word not in NOT_A_SUBJECT and len(word) > 1]
+
+
+def shares_subject(question, doc):
+    asked = subject_words(question)
+    words = set(subject_words(doc.page_content))
+    stems = {word[:5] for word in words if len(word) >= 5}
+    return any(word in words or (len(word) >= 5 and word[:5] in stems) for word in asked)
+
+
 def with_advisory(text, question, top):
     """One fixed line for a question about something that changes (#56)."""
     if not TIME_WORDS.search(question):
@@ -502,6 +596,9 @@ def answer_with_path(question):
     "passages", and "" for a reply that is not an answer. This is the one place that
     decides, so nothing else has to work it out again.
     """
+    # First, so that no fact or passage is ever shown for an insult.
+    if is_insult(question):
+        return OFF_TOPIC_REPLY, [], "off_topic", ""
     penalty = answer_from_penalty_fact(question)
     if penalty:
         return penalty[0], penalty[1], penalty[2], "penalty_fact"
@@ -509,7 +606,7 @@ def answer_with_path(question):
         return no_match_for(None), [], "no_match", ""
 
     found = search_with_distance(question)
-    with_distance = for_place(question, found)
+    with_distance = for_category(question, for_place(question, found))
     results = [doc for doc, _ in with_distance]
     best = with_distance[0][1] if with_distance else None
 
@@ -532,8 +629,13 @@ def answer_with_path(question):
         return no_match_for(results[0]), [], "no_match", ""
     if best is not None and best > ANSWER_DISTANCE:
         return no_match_for(results[0]), [], "no_match", ""
-    text, used = combine_best_units(question, results[:MAX_PASSAGES])
-    text = with_advisory(text, question, results[0])
+    # The answer is built only from passages that share the question's subject; if none does,
+    # decline. Related sources (#56) are still chosen from everything the search found.
+    about = [doc for doc in results if shares_subject(question, doc)]
+    if not about:
+        return no_match_for(None), [], "no_match", ""
+    text, used = combine_best_units(question, about[:MAX_PASSAGES])
+    text = with_advisory(text, question, about[0])
     return text, with_related(unique_sources(used), used, results), "answer", "passages"
 
 

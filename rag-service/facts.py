@@ -57,10 +57,10 @@ def count_by_attribute(records):
 ATTRIBUTE_WORDS = {
     "fee": r"\bhow much\b|\bfees?\b|\bcosts?\b|\bprice\b|\bcharges?\b|\brates?\b|\bamount\b|\bmagkano\b",
     "requirements": r"\brequirements?\b|\bdocuments?\b|\bneed(?:ed|s)?\b|\bbring\b|\bsubmit\b|\bpapers\b|\brequired\b",
-    "office": r"\bwhere\b|\boffices?\b|\blocated\b|\blocation\b|\baddress\b",
-    "eligibility": r"\bwho can\b|\beligib\w*|\bqualif\w*",
+    "office": r"\bwhere\b|\boffices?\b|\blocated\b|\blocation\b|\baddress\b|\bsaan\b|\bnasaan\b|\bopisina\b|\btanggapan\b",
+    "eligibility": r"\bwho can\b|\beligib\w*|\bqualif\w*|\bsino ang (?:pwede|puwede|maaari)\w*",
     "validity": r"\bvalid\b|\bvalidity\b|\bexpire\w*",
-    "processing_time": r"\bprocessing\b|\bhow long\b.*\b(?:take|process|wait)\b|\bhow many days\b|\bturnaround\b",
+    "processing_time": r"\bprocessing\b|\bhow long\b.*\b(?:take|process|wait)\b|\bhow many days\b|\bturnaround\b|\bgaano katagal\b.*\b(?:proseso|process|makuha|maproseso)\b|\bilang araw\b",
     "penalty": r"\bpenalt\w*|\bsurcharge\b|\bfines?\b|\blate\b",
     "how_to_apply": r"\bhow (?:do|can|should|to)\b.*\b(?:apply|register|get|start|file|enroll|avail)\b|\bhow to\b|\bapply\b|\bsteps?\b|\bprocedure\b",
 }
@@ -191,6 +191,27 @@ def fill_frame(record):
     return label + "\n" + str(value)
 
 
+# A terse query (#90) is only an agency and what is asked: "dti fee", "magkano dti". The bare
+# agency is not an alias, because longer questions that name it are mostly about something else
+# (trainings, trade fairs, capital: docs/facts_growth_2026-12-03.md), and an alias would answer
+# them with the wrong fact. A query with nothing else in it leaves no room for that, so the
+# agency is read as the thing it is mainly asked about. Add an agency here only with a question
+# in docs/test_questions_coverage.csv that shows what people mean by it (docs/QUESTION_SETS.md).
+TERSE_PRIMARY = {"dti": "DTI business name registration"}
+TERSE_FILLER = {"the", "a", "an", "is", "are", "what", "s", "ang", "ng", "sa", "po", "mga"}
+
+
+def terse_entity(asked):
+    """The entity a bare agency means in a query that holds only the agency and what is asked."""
+    rest = asked
+    for words in ATTRIBUTE_WORDS.values():
+        rest = re.sub(words, " ", rest)
+    content = [word for word in rest.split() if word not in TERSE_FILLER]
+    if len(content) == 1 and content[0] in TERSE_PRIMARY:
+        return TERSE_PRIMARY[content[0]]
+    return None
+
+
 def fact_answer(question, records=None, find_source=None):
     """(text, sources, kind) built from facts.json, or None when the facts say nothing.
 
@@ -202,7 +223,10 @@ def fact_answer(question, records=None, find_source=None):
     asked = normalize(question)
     entities = entity_matches(asked, records)
     if not entities:
-        return None
+        terse = terse_entity(asked) if attributes_asked(asked) else None
+        if terse is None or not any(record["entity"] == terse for record in records):
+            return None
+        entities = [terse]
     attributes = [a for a in attributes_asked(asked) if a not in ATTRIBUTES_ELSEWHERE]
     if not attributes and any(a in ATTRIBUTES_ELSEWHERE for a in attributes_asked(asked)):
         return None

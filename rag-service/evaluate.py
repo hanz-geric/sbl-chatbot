@@ -9,7 +9,11 @@ DOCS = BASE.parent / "docs"
 QUESTIONS_PATHS = [
     DOCS / "test_questions.csv",
     DOCS / "test_questions_v5.csv",
+    # Every LGU and every fact attribute (#89). Its rows say whether they should answer or decline.
+    DOCS / "test_questions_coverage.csv",
 ]
+# A decline is any reply that is not an answer: the assistant said it could not answer.
+DECLINE_KINDS = {"no_match", "off_topic"}
 RESULTS_PATH = BASE / "evaluation_results.md"
 
 
@@ -23,12 +27,31 @@ def load_questions(paths):
     return questions
 
 
+def typed_summary(outcomes):
+    """Lines that count a correct decline as a success, for the questions that say what they expect."""
+    lines = []
+    for expected, label, wrong_label in [("decline", "Should decline", "Answered instead"),
+                                         ("answer", "Should answer", "Declined instead")]:
+        ids = [qid for qid, kind_expected, _ in outcomes if kind_expected == expected]
+        if not ids:
+            continue
+        declined = [qid for qid, kind_expected, kind in outcomes
+                    if kind_expected == expected and kind in DECLINE_KINDS]
+        right = declined if expected == "decline" else [qid for qid in ids if qid not in declined]
+        wrong = [qid for qid in ids if qid not in right]
+        done = "Declined" if expected == "decline" else "Answered"
+        shown = f" ({', '.join(right)})" if expected == "decline" and right else ""
+        lines.append(f"{label}: {len(ids)}. {done}: {len(right)}{shown}. {wrong_label}: {', '.join(wrong) or 'none'}.")
+    return lines
+
+
 def build_report(questions, answer_fn):
     table = [
-        "| ID | Kind | Path | Seconds | Score |",
-        "|---|---|---|---|---|",
+        "| ID | Kind | Path | Seconds | Score | Type |",
+        "|---|---|---|---|---|---|",
     ]
     details = []
+    outcomes = []
 
     for q in questions:
         print(f"{q['id']}: {q['question']}", flush=True)
@@ -37,15 +60,19 @@ def build_report(questions, answer_fn):
         text, sources, kind, path = answer_fn(q["question"])
         seconds = round(time.time() - start, 1)
 
+        expected_type = q.get("type") or ""
         table.append(
-            f"| {q['id']} | {kind} | {path} | {seconds} |  |"
+            f"| {q['id']} | {kind} | {path} | {seconds} |  | {expected_type} |"
         )
+        if expected_type:
+            outcomes.append((q["id"], expected_type, kind))
 
         details += [
             f"## {q['id']}: {q['question']}",
             "",
             f"**Expected answer:** {q['expected']}",
             "",
+            *([f"**Should:** {expected_type}", ""] if expected_type else []),
             f"**Kind:** {kind}",
             "",
             f"**Path:** {path or 'none'}",
@@ -61,8 +88,9 @@ def build_report(questions, answer_fn):
             "",
         ]
 
+    summary = typed_summary(outcomes)
     return "\n".join(
-        ["# Evaluation results", "", *table, "", *details]
+        ["# Evaluation results", "", *table, "", *summary, *([""] if summary else []), *details]
     )
 
 
