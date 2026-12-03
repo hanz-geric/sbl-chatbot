@@ -223,6 +223,30 @@ def news_post_titles(scraped):
             and not any(rule.search(article["text"]) for rule in CAR_RULES)}
 
 
+# A leaflet whose title is its file name (#109). The crawler kept a PDF's file name as the title
+# ("UPDATED as of 23Jun2026_ANYO (Trifold Brochure (EU))", "draft brochure_KAYA", "CFID brochure 2
+# 09072026"), and the text under it is leaflet fragments that crowd out real pages: a sari-sari
+# loan question got the ACPC trifold instead of SB Corp's RISE UP TINDAHAN page. Only extracted PDFs
+# are judged, so a web page that mentions a brochure is kept, and so is every hand-checked passage.
+FILE_NAME_TITLE = re.compile(
+    r"_"                                                   # an underscore run: ANYO_..., brochure_KAYA
+    r"|\b\d{1,2}(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\d{4}\b"  # 23Jun2026
+    r"|\b\d{8}\b"                                          # 09072026
+    r"|^\s*(?:draft|updated as of)\b"                      # draft brochure, UPDATED as of
+    r"|\b(?:brochure|trifold|leaflet|flyer|pamphlet)\b"    # the kind of document, not a heading
+    r"|\.(?:pdf|docx?|pptx?)\b",                           # an extension
+    re.IGNORECASE)
+
+
+def is_file_name_title(title):
+    return " > " not in title and bool(FILE_NAME_TITLE.search(title))
+
+
+def is_leaflet(chunk):
+    return (urlparse(str(chunk.get("url", "") or "")).path.lower().endswith(".pdf")
+            and is_file_name_title(str(chunk.get("title", "") or "")))
+
+
 def is_page_furniture(chunk):
     """Navigation boilerplate, a month archive page, or a list of news teasers (#71)."""
     text = str(chunk.get("text", "") or "")
@@ -401,6 +425,7 @@ def prepare_chunks(hand_checked, scraped):
     story_counts = defaultdict(int)
     furniture_counts = defaultdict(int)
     press_counts = defaultdict(int)
+    leaflet_counts = defaultdict(int)
     region_counts = defaultdict(int)
     retained_chunks = []
 
@@ -431,6 +456,13 @@ def prepare_chunks(hand_checked, scraped):
             flagged_ids.append(chunk.get("id", ""))
 
         if not cleaned_text.strip():
+            continue
+
+        if is_scraped and is_leaflet(chunk):
+            agency = chunk.get("agency") or chunk.get("section") or "Unknown"
+            leaflet_counts[agency] += 1
+            excluded_stories.append({"id": chunk.get("id", ""), "agency": agency, "title": title,
+                                     "text": cleaned_text, "reason": "leaflet"})
             continue
 
         same_article = (chunk.get("agency") or chunk.get("section") or "", title) in press_titles
@@ -506,6 +538,7 @@ def prepare_chunks(hand_checked, scraped):
         "story_counts": dict(story_counts),
         "furniture_counts": dict(furniture_counts),
         "press_counts": dict(press_counts),
+        "leaflet_counts": dict(leaflet_counts),
         "region_counts": dict(region_counts),
         "excluded_stories": excluded_stories,
         "excluded_regions": excluded_regions,
@@ -567,6 +600,10 @@ def build_index():
         result["press_counts"],
     )
     print(
+        "Leaflet exclusions by agency:",
+        result["leaflet_counts"],
+    )
+    print(
         "Other-region exclusions by agency:",
         result["region_counts"],
     )
@@ -618,10 +655,12 @@ def build_index():
     furniture = sum(result["furniture_counts"].values())
     press = sum(result["press_counts"].values())
     regions = sum(result["region_counts"].values())
+    leaflets = sum(result["leaflet_counts"].values())
     print(
         f"Done. The collection has {len(vector_store.get()['ids'])} passages "
         f"({hand_checked_kept} hand-checked + {extracted_kept} extracted; "
-        f"{stories} stories, {furniture} page-furniture, {press} press releases and {regions} other-region passages left out, "
+        f"{stories} stories, {furniture} page-furniture, {press} press releases, {leaflets} leaflet and "
+        f"{regions} other-region passages left out, "
         f"{len(result['flagged_ids'])} passages flagged, {len(result['conflicts'])} conflicts)."
     )
 
