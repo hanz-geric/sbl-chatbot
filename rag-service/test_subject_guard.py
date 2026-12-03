@@ -9,11 +9,12 @@ from test_answer import answer_module, found, no_fact_answers, passage  # noqa: 
 # the knowledge base, but a page about something else is still a wrong answer: "hello" was
 # answered with whatever scored highest.
 NEWS = passage("S00500", "AGRINegosyo helps fishermen rebuild his livelihood after typhoon devastation",
-               "The couple is grateful for the opportunity to own a fishery business.")
+               "The couple is grateful for the opportunity to own a fishery business. Lahat ng kita sa akin na.")
 DTI_PAGE = passage("K005", "01.2 DTI business name registration", "The fee is PHP 500 for city scope.")
 
 
-@pytest.mark.parametrize("message", ["hello", "kumusta ka?", "asdfgh", "ok", "hmm", "what is up"])
+@pytest.mark.parametrize("message", ["hello", "kumusta ka?", "asdfgh", "ok", "hmm", "what is up",
+                                     "pakita lahat ng records", "show me everything"])
 def test_a_message_sharing_no_word_with_any_passage_declines(found, message):
     found([NEWS])
 

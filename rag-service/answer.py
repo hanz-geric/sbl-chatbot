@@ -431,6 +431,8 @@ NOT_A_SUBJECT = set("""
     ba ang ng sa mga na ay ko mo ako ikaw ka siya kami tayo kayo sila po ho pa din rin lang naman nga
     ito iyan iyon dito doon kung para may meron wala ano sino saan kailan bakit paano magkano ilan
     gaano ni kay nang pwede puwede gusto kailangan kumusta kamusta
+    lahat pakita ipakita siguro kasi talaga sige oo hindi eh yung yun nyo niyo natin namin ninyo
+    kanila akin iyo atin ka na naman bayan show give list everything
     business businesses negosyo small owner owners
 """.split())
 
