@@ -9,6 +9,7 @@ from flask import Flask, Response, jsonify, render_template, request, session
 from markupsafe import Markup, escape
 
 from answer import answer_with_path, find_source
+import assistant_voice
 import guide
 
 BASE = Path(__file__).parent
@@ -20,11 +21,25 @@ app = Flask(__name__)
 app.secret_key = SECRET_KEY
 
 
+def table_html(block):
+    """A markdown table as an HTML table: the first row is the header, the |---| row is dropped."""
+    rows = [[cell.strip() for cell in line.strip().strip("|").split("|")] for line in block.strip().split("\n")]
+    rows = [row for row in rows if not all(re.fullmatch(r":?-{2,}:?", cell) for cell in row)]
+    head = "".join(f"<th>{cell}</th>" for cell in rows[0])
+    body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows[1:])
+    return f"<table><tr>{head}</tr>{body}</table>"
+
+
 def format_answer(text):
     text = str(escape(text))
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
+    text = re.sub(r"(?m)(?:^[ \t]*\|.*\|[ \t]*$\n?)+", lambda m: table_html(m.group(0)) + "\n", text)
     text = re.sub(r"^[ \t]*[*-][ \t]+(.*)$", r"<li>\1</li>", text, flags=re.M)
     text = re.sub(r"(?:<li>.*</li>\n?)+", lambda m: "<ul>" + m.group(0).replace("\n", "") + "</ul>", text)
+    # Numbered steps: "1. Do this" lines become an ordered list.
+    text = re.sub(r"^[ \t]*\d+[.)][ \t]+(.*)$", r"<oli>\1</oli>", text, flags=re.M)
+    text = re.sub(r"(?:<oli>.*</oli>\n?)+",
+                  lambda m: "<ol>" + m.group(0).replace("\n", "").replace("oli>", "li>") + "</ol>", text)
     return Markup(text)
 
 
@@ -241,6 +256,8 @@ def ask():
     save_message(chat_id, "user", question)
     start = time.time()
     text, sources, kind, path = answer_with_path(question)
+    # The answer in the assistant's own voice: a fixed opening and closing line around it.
+    text = assistant_voice.speak(question, text, sources, kind, path)
     seconds = round(time.time() - start, 2)
     # Sources are shown only under a real answer, never under a fixed reply.
     saved_sources = json.dumps({"path": path, "items": sources}) if kind == "answer" and sources else None

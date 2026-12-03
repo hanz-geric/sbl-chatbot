@@ -4,7 +4,7 @@ import numpy
 
 import facts
 from clean import clean_context
-from generator import OFF_TOPIC_REPLY
+from replies import OFF_TOPIC_REPLY
 from retrieval import all_docs, embeddings, search, search_with_distance
 
 # Answerable test-set questions fit at or below 1.29; the sixth held-out question
@@ -85,7 +85,68 @@ ALWAYS_OFF_TOPIC = [
     re.compile(r"\bNBA\b", re.IGNORECASE),
     re.compile(r"\bfootball\b", re.IGNORECASE),
     re.compile(r"\bjoke\b", re.IGNORECASE),
+    # A forecast is never in the knowledge base, however close a page about typhoons looks.
+    # "weather-proof packaging" is kept by BUSINESS_WORDS, which is checked first.
+    re.compile(r"\bweather\b|\bforecast\b|\buulan\b|\bpanahon bukas\b", re.IGNORECASE),
 ]
+
+# Tagalog words and the English words the knowledge base uses for them. The pages are in English,
+# so a Tagalog question found nothing to match: "ano ang kailangan para magtayo ng negosyo" shared
+# no word with the page that answers it. The English words are added to what is searched and to
+# what the subject guard compares; the question itself is never changed. Every entry is a plain
+# dictionary meaning, so this is a word list we can read and check, not a model.
+TAGALOG_TO_ENGLISH = {
+    "magtayo": "start", "itayo": "start", "magsimula": "start", "simulan": "start", "magbukas": "start open",
+    "negosyo": "business", "tindahan": "store", "kailangan": "requirements need", "kakailanganin": "requirements",
+    "magbayad": "pay fee", "magbabayad": "pay fee", "bayad": "fee pay", "bayaran": "pay", "buwis": "tax",
+    "magkano": "fee cost", "halaga": "cost", "saan": "where office", "nasaan": "where office",
+    "opisina": "office", "tanggapan": "office", "paano": "how", "pano": "how",
+    "magparehistro": "register registration", "magrehistro": "register registration",
+    "irehistro": "register registration", "rehistro": "registration", "pagrehistro": "registration",
+    "pautang": "loan", "utang": "loan", "puhunan": "capital", "tulong": "help assistance",
+    "empleyado": "employees", "manggagawa": "workers employees", "sahod": "wage", "suweldo": "wage salary",
+    "isara": "close closing", "magsasara": "close closing", "pagsasara": "closing", "kailan": "when deadline",
+    "libre": "free", "pagkain": "food", "lisensya": "license", "permiso": "permit", "multa": "penalty",
+    "kooperatiba": "cooperative", "pangalan": "name", "katagal": "long", "proseso": "processing",
+}
+
+
+def search_query(question):
+    """The question, plus English words for its Tagalog words, for the search and the subject guard."""
+    words = [TAGALOG_TO_ENGLISH[word] for word in facts.normalize(question).split() if word in TAGALOG_TO_ENGLISH]
+    return question + (" " + " ".join(dict.fromkeys(words)) if words else "")
+
+# Insults and profanity, in Tagalog, English and Taglish (found in the browser on 2026-12-03:
+# "potangina mo" was answered with a DA press release). They get the off-topic line and nothing
+# else, even with a question attached, so no passage is ever shown for one. Whole words only, so
+# "tanggapan" and "leche flan" are safe. Words that are only insults when aimed at someone
+# ("stupid", "idiot", "dumb", "hayop", "leche") need "you", "ka" or "bot" next to them, so
+# "sorry for the stupid question" is still answered. To add a word: put it in the right list
+# below and add it to test_an_insult_gets_the_off_topic_line_and_nothing_else.
+INSULT_WORDS = [
+    r"p[uo]t[a@*]ng?\s*[i1*]n[a@*](?:\s*mo)?", r"t[a@*]ng?\s*[i1*]n[a@*](?:\s*mo)?", r"t\*ngina",
+    r"p[uo]ta", r"g[a@*]go", r"ulol", r"bobo", r"tanga", r"tarantado", r"punyeta", r"pakyu",
+    r"inutil", r"hinayupak", r"lintik",
+    r"f[u*]+ck(?:ing|in|er|ers|s|ed)?", r"f\*+k", r"fck(?:ing|in|er)?", r"fuk(?:ing|in|er)?", r"wtf", r"stfu",
+    r"shit(?:s|ty|head)?", r"bullshit",
+    r"bitch\w*", r"asshole", r"damn\s+you",
+    # Death wishes and threats aimed at the assistant.
+    r"mamatay\s+(?:ka|kana|kayo|na\s+kayo)", r"(?:sana|pwede|puwede)\s+(?:ka\s*)?(?:na\s+)?mamatay",
+    r"patayin\s+(?:kita|ka)", r"kill\s+yourself", r"kys", r"go\s+die", r"die\s+bot",
+    # Common joined spellings.
+    r"potaka", r"putaka", r"gagoka", r"gagokaba", r"tangamo", r"tangaka", r"bobomo", r"boboka",
+]
+AIMED_WORDS = [r"stupid", r"idiot", r"dumb", r"useless", r"hayop", r"leche", r"bwisit"]
+INSULT = re.compile(
+    r"(?<![a-z0-9])(?:" + "|".join(INSULT_WORDS) + r")(?![a-z0-9])"
+    r"|(?<![a-z0-9])(?:" + "|".join(AIMED_WORDS) + r")\s+(?:ka|kayo|mo|you|bot)\b"
+    r"|\b(?:you|ur|your|you're|youre)\s+(?:so\s+|such\s+an?\s+|an?\s+)?(?:" + "|".join(AIMED_WORDS) + r")\b",
+    re.IGNORECASE)
+
+
+def is_insult(question):
+    return bool(INSULT.search(question.lower()))
+
 
 VAGUE_FOLLOW_UPS = {
     "how long",
@@ -225,7 +286,9 @@ TOWNS = {"Baguio City": "baguio", "La Trinidad": "la trinidad", "Itogon": "itogo
          "Bakun": "bakun", "Mankayan": "mankayan", "Buguias": "buguias", "Atok": "atok",
          "Kabayan": "kabayan", "Bokod": "bokod", "Tublay": "tublay"}
 # A title that pairs a place with another one is about both, not about the first.
-COVERS_MORE = re.compile(r"\b(?:and|at|or) benguet\b|\b(?:and|at|or) la trinidad\b|\b(?:and|at|or) cordillera\b|\b(?:and|at|or) car\b")
+# "DOLE Baguio-Benguet Field Office" is the same thing written with a dash, which normalizes to a space.
+COVERS_MORE = re.compile(r"\b(?:and|at|or) benguet\b|\b(?:and|at|or) la trinidad\b|\b(?:and|at|or) cordillera\b|\b(?:and|at|or) car\b"
+                         r"|\bbaguio benguet\b")
 # The province names the towns inside it, but never Baguio City, which is its own LGU.
 PROVINCE = re.compile(r"\bbenguet\b")
 
@@ -235,6 +298,21 @@ def town_named(text):
     padded = " " + facts.normalize(text) + " "
     found = [name for name, word in TOWNS.items() if " " + word + " " in padded]
     return found[0] if len(found) == 1 else None
+
+
+# "Kabayan" is also the everyday Tagalog greeting ("Kabayan, magkano ang permit?"), so it counts as
+# the town only when the question places it: "in Kabayan", "sa Kabayan", "Kabayan, Benguet".
+AMBIGUOUS_TOWNS = {"Kabayan": re.compile(r"\b(?:in|sa|at|from|of|ng|taga)\s+(?:the\s+)?(?:(?:town|municipality|bayan)\s+(?:of|ng)\s+)?kabayan\b"
+                                         r"|\bkabayan benguet\b")}
+
+
+def asked_town(question):
+    """The one town the question is about, or None. "Kabayan" the greeting is not the town."""
+    town = town_named(question)
+    placed = AMBIGUOUS_TOWNS.get(town)
+    if placed and not placed.search(facts.normalize(question)):
+        return None
+    return town
 
 
 def place_of(doc):
@@ -248,7 +326,7 @@ def place_of(doc):
 def for_place(question, pairs):
     """The passages whose town the question allows (#60's scope rule, for the passages)."""
     asked = facts.normalize(question)
-    town = town_named(asked)
+    town = asked_town(asked)
     province = PROVINCE.search(asked) and town is None
     if town is None and not province:
         return pairs
@@ -260,6 +338,83 @@ def for_place(question, pairs):
         elif province and where != "Baguio City":
             # "a Benguet town" allows any of them, but Baguio City is not one.
             kept.append((doc, distance))
+    return kept
+
+
+# A town with no page of its own in the index (#87). Nine of the fourteen LGUs are like this. Its
+# question is answered by its municipal hall, not by another town's page (#84) or by whatever
+# scores next. The pointer is the one facts.json already holds for "municipal business permit",
+# so the office is data and not code.
+NO_PAGE_REPLY = "The information for {town} is not in the knowledge base. Please ask {office}."
+MUNICIPAL_OFFICE_FACT = ("municipal business permit", "office")
+THE_TOWN = "the town where the business is located"
+# What a town itself administers: only its own page answers these, and the generic permit
+# overview ("each LGU has its own revenue code") is not an answer to them. A question about the
+# BIR, DOLE, DTI, SSS or a wage order is not on this list: those pages cover the whole region.
+TOWN_SUBJECT = re.compile(
+    r"\bpermits?\b|\bmayor'?s\b|\bbusiness tax\b|\bbusiness licen[sc]es?\b|\bsanitary\b|\bhealth certificate\b"
+    r"|\bbarangay (?:business )?clearance\b|\blocational clearance\b|\bzoning\b|\bbplo\b|\bpublic market\b"
+    r"|\bmunicipal (?:hall|office)\b|\btown hall\b|\bmunisipyo\b", re.IGNORECASE)
+
+
+def municipal_office(town):
+    """Where to ask in this town, from the uncovered municipal-permit office fact."""
+    for record in FACT_RECORDS:
+        if (record["entity"], record["attribute"]) == MUNICIPAL_OFFICE_FACT and record.get("covered") is False:
+            return record["value"].replace(THE_TOWN, town)
+    return f"the municipal hall of {town}"
+
+
+def no_page_reply(question, found):
+    """The decline for a town the index holds no page for, or None.
+
+    It applies when the question names one town the index has no page for, and the question is
+    about that town's own subject: either the best passage the search found belongs to a
+    different town (which for_place() then removes, so the knowledge base would have answered
+    with another town's rules), or the question asks about something a town administers
+    (TOWN_SUBJECT), where the generic overview that usually ranks first is no answer. Anything
+    else, such as a BIR office or a wage order, is region-wide and is answered as before.
+    `found` is the search result before for_place() filtered it.
+    """
+    town = asked_town(question)
+    if town is None:
+        return None
+    best = place_of(found[0][0]) if found else None
+    if best is None and not TOWN_SUBJECT.search(question):
+        return None
+    if any(place_of(doc) == town for doc in all_docs):
+        return None
+    return NO_PAGE_REPLY.format(town=town, office=municipal_office(town))
+
+
+# Categories the search cannot tell apart (#90). An employer of a business and an employer of
+# a kasambahay register differently, but the household-employer pages are about employer
+# registration, so they score well for "Do I have to register my employees with SSS?" and the
+# reader is sent through the wrong process. Like for_place() for towns: a passage whose title
+# puts it in a category is left out when the question names a sibling category and not its own.
+CATEGORIES = {
+    "household employer": {
+        "page": re.compile(r"\bhousehold\b|\bkasambahay\b|\bdomestic\b"),
+        "named": re.compile(r"\bhousehold\b|\bkasambahay\b|\bdomestic\b|\bhelpers?\b|\byaya\b|\bmaids?\b"),
+        "sibling": re.compile(r"\bemployees?\b|\bstaff\b|\bworkers?\b|\bempleyado\b|\bmanggagawa\b"),
+    },
+}
+
+
+def category_of(doc):
+    title = facts.normalize(doc.metadata.get("title", ""))
+    return next((name for name, rule in CATEGORIES.items() if rule["page"].search(title)), None)
+
+
+def for_category(question, pairs):
+    """The passages whose category the question allows."""
+    asked = facts.normalize(question)
+    kept = []
+    for doc, distance in pairs:
+        rule = CATEGORIES.get(category_of(doc))
+        if rule and rule["sibling"].search(asked) and not rule["named"].search(asked):
+            continue
+        kept.append((doc, distance))
     return kept
 
 
@@ -417,6 +572,83 @@ def combine_best_units(question, passages):
     return "\n".join(([heading] if heading else []) + [unit["text"] for unit in kept]), used
 
 
+# Only answer from a passage that shares the question's subject. Every word of an answer is from
+# the knowledge base, but a page about something else is still a wrong answer: "hello" was
+# answered with whatever scored highest. A passage is kept only if it shares a content word with
+# the question, or a word stem (the first five letters, so "register" meets "registration").
+# Grammar words in English and Tagalog do not count, nor do the words every page here contains.
+NOT_A_SUBJECT = set("""
+    a an the is are am was were be been do does did can could should would will shall may might must
+    have has had i me my we our us you your he she it its they them this that these those of in on at
+    to for from by with about as or and but if so than then there here what which who whom whose when
+    where why how much many long any some all no not yes please tell know get got want need up ok okay
+    hello hi hey thanks thank hmm
+    ba ang ng sa mga na ay ko mo ako ikaw ka siya kami tayo kayo sila po ho pa din rin lang naman nga
+    ito iyan iyon dito doon kung para may meron wala ano sino saan kailan bakit paano magkano ilan
+    gaano ni kay nang pwede puwede gusto kailangan kumusta kamusta
+    lahat pakita ipakita siguro kasi talaga sige oo hindi eh yung yun nyo niyo natin namin ninyo
+    kanila akin iyo atin ka na naman bayan show give list everything
+    business businesses negosyo small owner owners
+""".split())
+
+
+def subject_words(text):
+    return [word for word in facts.normalize(text).split() if word not in NOT_A_SUBJECT and len(word) > 1]
+
+
+def shares_subject(question, doc):
+    asked = subject_words(question)
+    words = set(subject_words(doc.page_content))
+    stems = {word[:5] for word in words if len(word) >= 5}
+    return any(word in words or (len(word) >= 5 and word[:5] in stems) for word in asked)
+
+
+# A body named in capitals ("BDO", "BFP", "LBP") must appear in the passages that answer: a BDO
+# interest-rate question was answered with the DA's Agri-Negosyo rate because both pages are
+# about loans. Words in capitals that are not names of a body are ignored.
+NAMED_BODY = re.compile(r"\b[A-Z][A-Z0-9&-]{1,7}\b")
+NOT_A_BODY = {"I", "ID", "OK", "PH", "PHP", "OFW", "OFWS", "MSME", "MSMES", "FAQ", "VAT", "TIN", "AM", "PM", "LGU", "CAR"}
+
+
+# A page may name a body in full instead: the DTI's own FAQ says "Department of Trade and Industry".
+# A page published by the body (its section is the agency, as for extracted pages) names it too.
+BODY_NAMES = {
+    "DTI": "department of trade and industry", "BIR": "bureau of internal revenue",
+    "SEC": "securities and exchange commission", "CDA": "cooperative development authority",
+    "SSS": "social security system", "DOLE": "department of labor and employment",
+    "DSWD": "department of social welfare and development", "TESDA": "technical education and skills",
+    "DOST": "department of science and technology", "FDA": "food and drug administration",
+    "BFP": "bureau of fire protection", "DA": "department of agriculture", "OWWA": "overseas workers welfare",
+    "HDMF": "pag ibig", "PAG-IBIG": "home development mutual fund", "IPOPHL": "intellectual property office",
+    "LBP": "land bank", "DBP": "development bank of the philippines",
+    # Private banks are named in loan questions too, and an all-caps question keeps only the
+    # bodies listed here, so they belong in the list.
+    "BDO": "bdo unibank", "BPI": "bank of the philippine islands", "PNB": "philippine national bank", "NCSC": "national commission of senior citizens",
+}
+
+
+def mentions(doc, body):
+    text = " " + facts.normalize(doc.page_content + " " + doc.metadata.get("title", "")) + " "
+    full = BODY_NAMES.get(body)
+    return (" " + facts.normalize(body) + " " in text or (full is not None and " " + full + " " in text)
+            or str(doc.metadata.get("section", "")).upper() == body or str(doc.metadata.get("agency", "")).upper() == body)
+
+
+def named_bodies(question):
+    """The bodies the question names. Capitals are the signal, so a question typed entirely in
+    capitals has none to give: every word in "HOW MUCH IS THE DTI FEE?" looks like a name, and
+    demanding a passage that mentions HOW, MUCH, THE and FEE declined a question that is answered
+    when it is typed normally. There, only bodies we already know by name count."""
+    named = {word for word in NAMED_BODY.findall(question) if word not in NOT_A_BODY}
+    if question == question.upper():
+        named = {word for word in named if word in BODY_NAMES}
+    return named
+
+
+def names_another_body(question, passages):
+    return any(not any(mentions(doc, body) for doc in passages) for body in named_bodies(question))
+
+
 def with_advisory(text, question, top):
     """One fixed line for a question about something that changes (#56)."""
     if not TIME_WORDS.search(question):
@@ -439,13 +671,17 @@ def answer_with_path(question):
     "passages", and "" for a reply that is not an answer. This is the one place that
     decides, so nothing else has to work it out again.
     """
+    # First, so that no fact or passage is ever shown for an insult.
+    if is_insult(question):
+        return OFF_TOPIC_REPLY, [], "off_topic", ""
     penalty = answer_from_penalty_fact(question)
     if penalty:
         return penalty[0], penalty[1], penalty[2], "penalty_fact"
     if is_vague_follow_up(question):
         return no_match_for(None), [], "no_match", ""
 
-    with_distance = for_place(question, search_with_distance(question))
+    found = search_with_distance(search_query(question))
+    with_distance = for_category(question, for_place(question, found))
     results = [doc for doc, _ in with_distance]
     best = with_distance[0][1] if with_distance else None
 
@@ -459,14 +695,26 @@ def answer_with_path(question):
         if fact_result[2] == "no_match":
             return text, [], "no_match", ""
         return text, fact_result[1], "answer", "fact"
+    no_page = no_page_reply(question, found)
+    if no_page:
+        return no_page, [], "no_match", ""
     if not results:
         return no_match_for(None), [], "no_match", ""
     if results[0].metadata.get("section", "").startswith("08.3"):
         return no_match_for(results[0]), [], "no_match", ""
     if best is not None and best > ANSWER_DISTANCE:
         return no_match_for(results[0]), [], "no_match", ""
-    text, used = combine_best_units(question, results[:MAX_PASSAGES])
-    text = with_advisory(text, question, results[0])
+    # The answer is built only from passages that share the question's subject; if none does,
+    # decline. Related sources (#56) are still chosen from everything the search found.
+    about = [doc for doc in results if shares_subject(search_query(question), doc)]
+    # Only passages that mention every body the question names ("BDO", "BFP") may answer it.
+    about = [doc for doc in about if not names_another_body(question, [doc])]
+    if not about:
+        return no_match_for(None), [], "no_match", ""
+    if about[0].metadata.get("section", "").startswith("08.3"):
+        return no_match_for(about[0]), [], "no_match", ""
+    text, used = combine_best_units(question, about[:MAX_PASSAGES])
+    text = with_advisory(text, question, about[0])
     return text, with_related(unique_sources(used), used, results), "answer", "passages"
 
 

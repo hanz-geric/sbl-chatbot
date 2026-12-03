@@ -76,11 +76,11 @@ Browser  Displays answer, sources, and chat history
 3. The browser sends the question to `POST /ask`.
 4. `app.py` validates the input and creates the conversation row on the first question.
 5. `app.py` saves the user message under the current conversation id and calls `answer(question)`.
-6. `answer()` first checks whether the question matches a scoped penalty fact's subject or alias; if one does, it returns that fact's value with the source passage.
+6. `answer()` first declines an insult or profanity (`is_insult()`, Tagalog, English and Taglish, whole words): it returns the off-topic line, `kind="off_topic"`, no sources, before any fact or passage is looked at. Then it checks whether the question matches a scoped penalty fact's subject or alias; if one does, it returns that fact's value with the source passage.
 7. Otherwise it calls retrieval, which combines Chroma vector similarity results and BM25 keyword results using reciprocal rank fusion, returning up to five passages.
 8. The topic checks run next: business wording keeps a question on topic, `ALWAYS_OFF_TOPIC` phrases give `off_topic` whatever the distance, and the remaining keywords apply only above `OFF_TOPIC_DISTANCE`.
 9. If the question is not off-topic, `facts.fact_answer()` tries the facts (#60): it finds the entity and attribute named in the question and fills a fixed sentence frame with the value from `facts.json`, with the fact's source passage and `checked` date. If it returns `None`, the passages answer as below.
-10. A passage beyond `ANSWER_DISTANCE`, a `08.3` not-covered passage, or no passage at all gives a no-match reply that names an office; otherwise `combine_best_units` builds the answer from the top three passages (see §7, Answer function), with the sources of the passages it used and kind `answer`.
+10. `for_place()` has already left out passages tied to a different town than the question names (#84; a passage belongs to one town only when its title names that town and no other place, so "BIR offices in Baguio City and Benguet" and "DOLE Baguio–Benguet Field Office" stay for every town). `for_category()` then leaves out a passage from a sibling category (#90): a household-employer or kasambahay page is not used for a question about employees or staff that does not name a household. `no_page_reply()` then declines (#87) when the question names one town the index has no page for **and** asks about something a town administers (`TOWN_SUBJECT`: permits, Mayor's Permit, business tax, sanitary permit, barangay clearance, public market) or the search's best passage belongs to another town. The reply is `no_match` with no sources and an empty path, and names that town's municipal hall, read from the uncovered "municipal business permit" office fact (F080). A question about the BIR, DOLE, DTI, SSS or a wage order is not declined. A passage beyond `ANSWER_DISTANCE`, a `08.3` not-covered passage, or no passage at all gives a no-match reply that names an office; otherwise `combine_best_units` builds the answer from the top three passages (see §7, Answer function), with the sources of the passages it used and kind `answer`.
 11. Flask returns a plain-text response, saves the bot message, saves sources only when kind is `answer`, and records the response time.
 12. The browser displays the response and reloads messages for the current conversation from `/messages`.
 
@@ -91,6 +91,8 @@ A **Start a business** button on the welcome screen asks three questions as butt
 `guide.py` holds the rules in one table at the top of the file, so the team can check them against the knowledge base. The order is registry (DTI, SEC or CDA), then barangay clearance, then the business permit for the chosen location, then BIR registration, and the FDA licence when it sells food. Each step shows that entity's `fee`, `office` and `requirements` facts, filled with #60's frames, and #60's scope rule applies: a town that is not Baguio never sees a Baguio City fact. A step with no facts for the place names the office to ask instead. Sources are every fact's source passage, listed once, with its `checked` date.
 
 There is no agent, router model, answer-generation model, streaming loop, or web-search tool. The application does not call Ollama or Tavily.
+**Assistant voice.** `app.py` puts an `answer` in the assistant's voice with `assistant_voice.speak()`: one fixed opening line that fits the question, in English or in Tagalog to match it ("Here's how to apply — Sari-sari store in Baguio City:", "Narito ang bayad — DTI business name registration:"), in place of the raw page title or the fact's label. The answer under it is unchanged, word for word. Declines are left as they are. `evaluate.py` calls `answer_with_path()` directly, so it still measures the answer itself.
+
 `answer()` labels a result as `answer`, `no_match`, or `off_topic`; only `answer` results save sources. An `answer` result also carries up to `MAX_RELATED = 2` **related sources** (#56): passages the search found that the answer did not use, marked `related` in the saved JSON and shown with a "Related" badge, each with its URL when it has one. Every source carries the passage's last-checked date when it has one, normalised to `YYYY-MM-DD` by `iso_date()` so a fact's date and a passage's date read the same. A question with a time word (`TIME_WORDS`: latest, new, recent, this year, current, deadline, schedule, announcement, update, upcoming) gets one fixed line after the answer naming the office's current advisory, from `office_for()`, which is also what a no-match reply names.
 
 ---
@@ -166,6 +168,8 @@ sbl-chatbot/
 ├─ docs/
 │  ├─ design.pdf
 │  ├─ test_questions.csv
+│  ├─ test_questions_coverage.csv
+│  ├─ QUESTION_SETS.md
 │  ├─ testset.json
 │  ├─ evaluation_retrieval.md
 │  ├─ evaluation_retrieval_results.md
@@ -188,7 +192,7 @@ sbl-chatbot/
    ├─ facts.py
    ├─ retrieval.py
    ├─ answer.py
-   ├─ generator.py
+   ├─ replies.py
    ├─ search.py
    ├─ ask.py
    ├─ app.py
@@ -199,7 +203,7 @@ sbl-chatbot/
    ├─ test_evaluate_retrieval.py
    ├─ test_facts.py
    ├─ test_retrieval.py
-   ├─ test_generator.py
+   ├─ test_no_llm.py
    ├─ test_scrape.py
    ├─ templates/
    │  ├─ index.html
@@ -353,6 +357,7 @@ Passages are shown to users as written, so the index stores them already cleaned
 - **Agency notices are left out.** An extracted passage whose title begins with `ADVISORY`, `ANNOUNCEMENT` or `NOTICE` **and** whose text says a service is briefly unavailable (`NOTICE_TITLE_RULES` + `NOTICE_TEXT_RULES`) is not indexed: it answers no question and goes stale (#51). The title alone is not enough — TESDA posts course requirements under "ANNOUNCEMENT", and those stay. Notices are counted with the stories.
 - **Page furniture is left out.** An extracted passage carrying crawler navigation text (`CHROME_RULES`: "Search (Combination + S)", "Menu GOVPH" and the like), titled only with a month name (`MONTH_TITLE`), or made of two or more "Read More" teasers with a press dateline, is not indexed (#71). A product index with "Read More" links but no dateline, such as the SSS loans page, is kept.
 - **Press releases from elsewhere are left out.** An extracted passage with a `Posted on <date>` dateline that does not mention CAR, Cordillera, Baguio or Benguet is news about another province. Every chunk sharing a dropped article's title goes with it, because the crawler splits an article across passages and only one chunk carries the dateline. The counts are printed separately from the stories.
+- **Undated news posts from elsewhere are left out too** (#71, second rule, `news_post_titles()`). A news post with no dateline is recognised by where it lives: its web address is its own headline (most of the address's words are in the title) or it is in ATI's `/content/features/` or `/content/article/` section, and its title has no "Topic > Page" sections; PDFs and uploads are documents, not posts. Like a dated release, it is left out, with every chunk of the article, only when the whole article never mentions CAR, Cordillera, Baguio or Benguet. On the 2026-12-03 data this leaves out 66 more passages (34 DA/ACPC/ATI articles from Bicol, Pangasinan, Quezon, Negros, Palawan, Cavite, Nueva Ecija and Mindoro), no hand-checked passage, and no section any `testset.json` question expects; the index goes from 1,247 to 1,181 passages. They are counted with the press releases.
 - **Other-region passages are left out.** Extracted passages that name another region (`OTHER_REGION_RULES`: NCR, Region I–XIII, CALABARZON, BARMM and the rest) without mentioning CAR, Cordillera, Baguio or Benguet, and without nationwide wording, are not indexed when the text also reads as region-specific (a regional wage order, or an event held at another regional office). The count per agency is printed.
 - **Last-checked dates.** A `(checked <date>)` note in the passage becomes `last_checked` in metadata, for sources (#56) and for conflicts.
 - **Conflicting amounts are reported.** Passages from the same agency with very similar titles and text but different PHP amounts or percentages are listed with their ids, dates and values, for the team to resolve.
@@ -408,13 +413,14 @@ When the facts are valid, the build prints the count per attribute. The facts fi
 | `retrieval.py` | Performs Chroma vector search and BM25 keyword search, ranks the results, and combines them using reciprocal rank fusion. |
 | `answer.py` | Public answer function. Checks scoped penalty facts, then retrieval; returns the fact or first cleaned passage, sources, and answer kind. |
 | `clean.py` | Contains `clean_context()`, the one place that strips team notes from a passage. Used by `build_index.py` and `answer.py`. |
-| `generator.py` | Contains `OFF_TOPIC_REPLY` and `NO_RESULTS_REPLY`. It does not generate answers using an LLM. |
+| `replies.py` | Contains the fixed replies `OFF_TOPIC_REPLY` and `NO_RESULTS_REPLY` (named `generator.py` until 2026-12-03; nothing is generated). |
+| `test_no_llm.py` | Fails if any app file imports a text-generation model or web-search client, if `requirements.txt` lists one, or if a template says a model writes the answers. |
 | `app.py` | Flask application, request validation, SQLite chat history, and HTTP routes. |
 | `ask.py` | Terminal interface for asking questions using `answer()`. |
 | `search.py` | Debugging utility for inspecting retrieval results. |
 | `scrape.py` | Extracts and cleans content from source pages. |
 | `crawl.py` | Crawls approved sources and writes extracted passages to `scraped_chunks.json`. |
-| `evaluate.py` | Runs the project evaluation questions. |
+| `evaluate.py` | Runs the project evaluation questions (`test_questions.csv`, `test_questions_v5.csv` and, since #89, `test_questions_coverage.csv`) through `answer_with_path()` and writes `evaluation_results.md` with each answer, kind and path. Questions with a `type` column are counted automatically: a correct decline is a success. See `docs/QUESTION_SETS.md` before adding a question. |
 | `evaluate_retrieval.py` | Compares retrieval setups (BM25 only, vector only, hybrid, hybrid without the hand-checked preference) on `docs/testset.json` and writes `docs/evaluation_retrieval_results.md`. Sentence selection is not a setup here: it changes the answer text, not the passage ranking, so it cannot move hit@1 (#54 review). |
 | `facts.py` | Loads and validates `data/facts.json` (`build_index.py`) and answers from it (`fact_answer`, used by `answer.py`): entity and attribute matching, scope choice, sentence frames. `ATTRIBUTE_WORDS` is the keyword list #55 should import. |
 | `test_answer.py` | Tests the answer function. |
@@ -477,13 +483,15 @@ The supported kinds are:
 - `no_match`: no sufficiently close or sufficiently relevant passage was found.
 - `off_topic`: a clearly unrelated question was recognized.
 
-After the topic checks, `facts.fact_answer()` answers from facts.json when the question names a known entity (whole-word match on `entity` or `aliases`, longest match wins, several entities allowed) and an attribute (`ATTRIBUTE_WORDS`; no attribute word gives the fee, office and requirements facts that exist). A yes/no question and a descriptive one ("what is", "benefits") go to the passages, because facts hold values and not prose. The scope must cover the place named (`SCOPES_FOR_PLACE`), so a sibling LGU's fact is never used; penalties are left to `answer_from_penalty_fact()`, which checks that the question names what the value is about. Frames are fixed (`Fee for X: value.`; requirements become a bullet list); each source carries the fact's `checked` date. If any part of the question has no fact, the whole question goes to the passages.
+After the topic checks, `facts.fact_answer()` answers from facts.json when the question names a known entity (whole-word match on `entity` or `aliases`, longest match wins, several entities allowed; a terse query that holds only an agency and what is asked, such as "dti fee", reads the agency as its primary entity from `TERSE_PRIMARY`, today DTI → DTI business name registration (#90)) and an attribute (`ATTRIBUTE_WORDS`; no attribute word gives the fee, office and requirements facts that exist). A yes/no question and a descriptive one ("what is", "benefits") go to the passages, because facts hold values and not prose. The scope must cover the place named (`SCOPES_FOR_PLACE`), so a sibling LGU's fact is never used; penalties are left to `answer_from_penalty_fact()`, which checks that the question names what the value is about. Frames are fixed (`Fee for X: value.`; requirements become a bullet list); each source carries the fact's `checked` date. If any part of the question has no fact, the whole question goes to the passages.
 
 When a scoped penalty fact matches its subject or alias and the question's location, the fact value is returned with its source passage. Otherwise the answer combines the best units of the top three passages (#54): each passage is cleaned with `clean_context()`, and its title line is dropped, except that the top passage's title heads the answer. The body is split into units, where a unit is one sentence, or one block that only means something whole — a list with its lead-in, a table with its lead-in, or a `**...?**` heading with the lines answering it. Each unit is scored by cosine similarity of its MiniLM embedding (`retrieval.embeddings`, no new model) to the question's. Units at or above `DUPLICATE_SIMILARITY = 0.9` to one already kept are dropped; units under `MIN_UNIT_SIMILARITY = 0.25` are left out; a unit from a passage below the top one is used only when `same_topic()` says the two passages share a topic group, so a number never moves between agencies; at most `MAX_UNITS = 5` are kept, and the best unit of the top passage is always kept. They are joined by line breaks in passage rank, then original position, and every unit is word for word from a passage. Hand-checked and extracted passages are one knowledge base: either can be the answer, and an extracted passage's source carries its URL. Sources are the passages that had at least one unit chosen, with duplicate titles excluded.
 
-When no sufficiently relevant passage is found, the function returns a no-match reply that names the relevant office or the default DTI/DOLE/DSWD Cordillera offices, an empty sources list, and `no_match`.
+When no sufficiently relevant passage is found, the function returns a no-match reply that names the relevant office or the default DTI/DOLE/DSWD Cordillera offices, an empty sources list, and `no_match`. A town with no page of its own (today Sablan, Kapangan, Kibungan, Bakun, Mankayan, Buguias, Atok, Kabayan and Tublay; the list is read from the index, not written in the code) gets "The information for {town} is not in the knowledge base. Please ask the municipal hall of {town}." for a question about what the town administers (#87).
 
 `ANSWER_DISTANCE = 1.29` is the answer cutoff. It was checked against `docs/testset.json` on 2026-11-30: 49 of 50 hybrid answer questions were inside the value; T36 was outside at 1.3729 (its vector result was 1.2871). Topic checks run in this order, because distance alone cannot decide: a question carrying business wording (`BUSINESS_WORDS`: business, livelihood, permit, licence, registration, requirements, fees, packaging, weather-proof) is never off-topic, so "What permits do tourist spots need?" is answered; a question matching `ALWAYS_OFF_TOPIC` (tourist spots, places to visit, capital of, NBA, football, joke) is off-topic however close the best passage is, because the knowledge base covers tourism businesses and "tourist spots in Baguio" matches a permit passage at 0.63; otherwise the shorter `OFF_TOPIC_KEYWORDS` list (weather, recipe, cook, sports, country) applies only when the best distance is above `OFF_TOPIC_DISTANCE = 1.0`, so a question about cooking food to sell is still answered.
+**Subject guard.** Just before the answer is built, passages that share no subject word with the question are left out (`shares_subject()`: a content word or a five-letter stem in common; grammar words in English and Tagalog, and words every page here contains such as "business" and "negosyo", do not count). If none is left, the reply is the default no-match line. Related sources (#56) are still chosen from everything the search found.
+
 Very short context-dependent follow-ups such as "how long," "when," "tell me," "so when," and "when will I receive notice" return `no_match` instead of borrowing an unrelated passage. They require conversation-context handling that is outside the current issue.
 
 ### Source format
@@ -522,7 +530,7 @@ OFF_TOPIC_REPLY = "I can only help with small business and livelihood questions 
 NO_RESULTS_REPLY = "I can help with small business and livelihood questions for Baguio City and Benguet, such as registering a business, permits, loans and training. What would you like to know?"
 ```
 
-`NO_RESULTS_REPLY` remains defined in `generator.py`, but the current answer flow uses an office-specific no-match reply when no sufficiently relevant passage is found.
+`NO_RESULTS_REPLY` remains defined in `replies.py`, but the current answer flow uses an office-specific no-match reply when no sufficiently relevant passage is found.
 
 ---
 
@@ -569,18 +577,24 @@ CREATE TABLE IF NOT EXISTS conversations (
 | Chroma vector search | Finds passages based on semantic similarity to the user's question. |
 | BM25 keyword search | Helps retrieve passages containing important words and phrases from the question. |
 | Reciprocal rank fusion | Combines the vector and keyword rankings into one result list. |
+| Subject guard | Every word of an answer is from the knowledge base, but a page about something else is still a wrong answer, and that is what "hallucination" looks like in an extractive app. Requiring one shared subject word is a rule a reader can check, and it does not change `ANSWER_DISTANCE`. Every answerable question in `testset.json` shares a word with a chunk that answers it (checked 2026-12-03). |
 | Top five passages | Allows retrieval to consider multiple relevant candidates while keeping the returned result set manageable. |
 | Hand-checked passage preference (`HAND_CHECKED_BONUS = 0.1`) | Without it, extracted pages crowded out the passage with the answer (issue #30, e.g. "TESDA STEP"). It stays until #52 measures whether it still helps once #50 leaves out news and story passages. |
 | Extractive answering | Returns a passage from the knowledge base instead of asking a language model to generate an answer. |
 | Answer from facts (#60) | An exact fee or office should come from one fact record with its source and date, not from a sentence picked out of a passage that may sit next to another program's number. Only the sentence frames are fixed (the instructor approved this); every value is read from `facts.json`. If the facts don't cover the question, or the question asks for an explanation ("what is", "benefits"), the passages answer. |
 | Sentence selection (#54) | One passage often holds only half of an answer (registration in one, fee in another). Picking units by MiniLM similarity combines them with no generative model and no new dependency; keeping each unit verbatim means nothing is invented, and a table, a list and a question with its answer are never cut apart. |
 | Question-type cues (#55) | A question's own words say what kind of sentence answers it, so a unit that looks like that kind gets a fixed bonus (`CUE_BONUS = 0.06`) before the units are cut to five. The kinds are read from `facts.ATTRIBUTE_WORDS`, the same list #60 uses for a fact's attribute, so the two never drift apart. The bonus breaks a near-tie; it does not override a much better match. |
+| Decline for a town with no page (#87) | Nine of fourteen LGUs have no town page. After #84 stopped them being answered with Baguio's rules, nothing took its place and the reader got whatever scored next. A question naming such a town about something the town administers now says plainly that the knowledge base has no page and points to the municipal hall. Which towns lack a page is read from the index with `place_of()`, so adding a town's page (#91) removes its decline without a code change. |
+| Terse queries and sibling categories (#90) | "dti fee" returned the Trustmark fee and "Do I have to register my employees with SSS?" the household-employer steps: right agency, wrong thing. Both are fixed by narrow, explicit rules rather than a score change, because a ranking change touches every answer. The bare agency is still not an alias, since longer questions naming it are mostly about something else; only a query with nothing else in it is read as the primary entity. The category filter has the same shape as the town filter. |
 | `clean_context()` | Removes unwanted labels and formatting from retrieved passage text before displaying it. |
 | `ANSWER_DISTANCE` | Keeps weak, uncovered matches from being shown as answers. |
 | Off-topic keywords | Handles clearly unrelated questions without blocking business questions containing words such as weather or packaging. |
 | Sources from retrieved documents | Prevents the system from inventing source references. |
+| Assistant voice from fixed lines | The answer should read like an assistant, not a document dump, but rewording it with a model is how a chatbot starts inventing things. So the voice is only an opening line chosen from fixed English and Tagalog sentences by what the question asks; the answer under it is the data word for word. Numbered steps render as a list and tables as tables. |
+| Accuracy rules from testing (2026-12-03) | A 150-question run found answers that were real text but the wrong answer. Each is fixed by a rule a reader can check: weather and forecasts are always off-topic; Tagalog words get their English meaning from a fixed word list (`TAGALOG_TO_ENGLISH`) for the search and the subject guard, never changing the question; a body named in capitals ("BDO", "BFP") must appear in the passage that answers, by acronym or full name; "when" and "deadline" questions go to the passages, since no fact holds a date; "minimum wage" asks for the wage fact; the opening line stays plain for yes/no questions and leaves out unreadable page titles. |
 | Flask + Jinja + SQLite | Keeps the local application simple and uses one Python-based server. |
 | Flask on `127.0.0.1` | Runs the application locally on the team member's computer. |
+| Insults declined first | "potangina mo" and "gago kaba?" were answered with press releases because no rule recognised them. An insult now gets the off-topic line even when a question is attached, so no passage is ever shown for one. Words that are only insults when aimed at someone ("stupid", "hayop", "leche") need "ka", "you" or "bot" beside them, so "leche flan" and "sorry for the stupid question" are answered. |
 
 ---
 
@@ -725,3 +739,17 @@ For Issue #49, the active answering architecture is:
 7. `evaluate_retrieval.py` (#52) measures which retrieval setup puts the right passage first. Run it after each round that changes retrieval or the knowledge base.
 
 The current architecture does not use an agent, router, LLM answer generator, or web-search tool.
+
+### Where every answer comes from
+
+Every reply the app gives is one of three things, and nothing else:
+
+1. **A value from `data/facts.json`**, with the chunk it was taken from and the date it was checked (`path` is `fact` or `penalty_fact`).
+2. **Sentences copied word for word from an indexed chunk**, with that chunk as the source (`path` is `passages`). Nothing is reworded.
+3. **A fixed decline line** that names where to ask (`kind` is `no_match` or `off_topic`).
+
+No language model writes, rewrites or summarises any reply. Nothing is fetched from the internet while the app runs: `crawl.py` and `scrape.py` collected the pages once, when the knowledge base was built.
+
+The one pretrained model is `sentence-transformers/all-MiniLM-L6-v2`, used in `retrieval.py` and `build_index.py`. It turns a question and each passage into numbers so that passages can be ranked by meaning, alongside BM25 keyword ranking computed from our own data. It never produces text. Whether to keep it is with the instructor (asked 2026-12-03).
+
+`test_no_llm.py` keeps this true: it fails if a text-generation model or web-search client is added to the app or to `requirements.txt`.

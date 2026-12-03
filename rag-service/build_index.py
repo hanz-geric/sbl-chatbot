@@ -3,6 +3,7 @@ import re
 import shutil
 from collections import defaultdict
 from pathlib import Path
+from urllib.parse import urlparse
 
 from langchain_core.documents import Document
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -184,6 +185,42 @@ def is_press_release(chunk):
     if not DATELINE.search(text):
         return False
     return not any(rule.search(text) for rule in CAR_RULES)
+
+
+# A news post with no "Posted on" line (#71, second rule). On the agency sites the crawler read, a
+# news post lives at a web address that is its own headline ("/agrinegosyo-helps-fishermen-
+# rebuild-his-livelihood-after-typhoon-devastation/") or in ATI's features and articles section,
+# and its title has no "Topic > Page" sections. Program pages have sections ("Agri-Negosyo Loan
+# Program > Application requirements") and short addresses, and PDFs are documents, not posts.
+NEWS_SECTION = re.compile(r"/content/(?:features|article)/")
+
+
+def looks_like_news_post(title, url):
+    path = urlparse(str(url or "")).path
+    if " > " in title or path.lower().endswith(".pdf") or "/wp-content/" in path or "/files/" in path:
+        return False
+    if NEWS_SECTION.search(path):
+        return True
+    parts = [part for part in path.strip("/").split("/") if part]
+    if len(parts) != 1 or parts[0].count("-") < 5:
+        return False
+    # The address is the headline: most of its words are in the title. "List of Valid IDs" at
+    # "/required-id-cards-and-documents-for-the-issuance-of-ss-number/" is a page, not a post.
+    words = parts[0].lower().split("-")
+    title_words = set(re.findall(r"[a-z0-9]+", title.lower()))
+    return sum(word in title_words for word in words) >= 0.6 * len(words)
+
+
+def news_post_titles(scraped):
+    """(agency, title) of every undated news post about somewhere else, judged over the whole article."""
+    articles = defaultdict(lambda: {"text": "", "url": ""})
+    for chunk in scraped:
+        key = (chunk.get("agency") or chunk.get("section") or "", clean_title(chunk.get("title", "")))
+        articles[key]["text"] += " " + str(chunk.get("title", "") or "") + " " + str(chunk.get("text", "") or "")
+        articles[key]["url"] = articles[key]["url"] or chunk.get("url", "")
+    return {key for key, article in articles.items()
+            if looks_like_news_post(key[1], article["url"])
+            and not any(rule.search(article["text"]) for rule in CAR_RULES)}
 
 
 def is_page_furniture(chunk):
@@ -376,7 +413,7 @@ def prepare_chunks(hand_checked, scraped):
         (chunk.get("agency") or chunk.get("section") or "", clean_title(chunk.get("title", "")))
         for chunk in scraped
         if is_press_release(chunk)
-    }
+    } | news_post_titles(scraped)
 
     combined = (
         [(chunk, False) for chunk in hand_checked]
