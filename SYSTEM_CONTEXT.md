@@ -76,7 +76,7 @@ Browser  Displays answer, sources, and chat history
 3. The browser sends the question to `POST /ask`.
 4. `app.py` validates the input and creates the conversation row on the first question.
 5. `app.py` saves the user message under the current conversation id and calls `answer(question)`.
-6. `answer()` first checks whether the question matches a scoped penalty fact's subject or alias; if one does, it returns that fact's value with the source passage.
+6. `answer()` first declines an insult or profanity (`is_insult()`, Tagalog, English and Taglish, whole words): it returns the off-topic line, `kind="off_topic"`, no sources, before any fact or passage is looked at. Then it checks whether the question matches a scoped penalty fact's subject or alias; if one does, it returns that fact's value with the source passage.
 7. Otherwise it calls retrieval, which combines Chroma vector similarity results and BM25 keyword results using reciprocal rank fusion, returning up to five passages.
 8. The topic checks run next: business wording keeps a question on topic, `ALWAYS_OFF_TOPIC` phrases give `off_topic` whatever the distance, and the remaining keywords apply only above `OFF_TOPIC_DISTANCE`.
 9. If the question is not off-topic, `facts.fact_answer()` tries the facts (#60): it finds the entity and attribute named in the question and fills a fixed sentence frame with the value from `facts.json`, with the fact's source passage and `checked` date. If it returns `None`, the passages answer as below.
@@ -581,6 +581,7 @@ CREATE TABLE IF NOT EXISTS conversations (
 | Sources from retrieved documents | Prevents the system from inventing source references. |
 | Flask + Jinja + SQLite | Keeps the local application simple and uses one Python-based server. |
 | Flask on `127.0.0.1` | Runs the application locally on the team member's computer. |
+| Insults declined first | "potangina mo" and "gago kaba?" were answered with press releases because no rule recognised them. An insult now gets the off-topic line even when a question is attached, so no passage is ever shown for one. Words that are only insults when aimed at someone ("stupid", "hayop", "leche") need "ka", "you" or "bot" beside them, so "leche flan" and "sorry for the stupid question" are answered. |
 
 ---
 

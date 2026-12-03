@@ -87,6 +87,33 @@ ALWAYS_OFF_TOPIC = [
     re.compile(r"\bjoke\b", re.IGNORECASE),
 ]
 
+# Insults and profanity, in Tagalog, English and Taglish (found in the browser on 2026-12-03:
+# "potangina mo" was answered with a DA press release). They get the off-topic line and nothing
+# else, even with a question attached, so no passage is ever shown for one. Whole words only, so
+# "tanggapan" and "leche flan" are safe. Words that are only insults when aimed at someone
+# ("stupid", "idiot", "dumb", "hayop", "leche") need "you", "ka" or "bot" next to them, so
+# "sorry for the stupid question" is still answered. To add a word: put it in the right list
+# below and add it to test_an_insult_gets_the_off_topic_line_and_nothing_else.
+INSULT_WORDS = [
+    r"p[uo]t[a@*]ng?\s*[i1*]n[a@*](?:\s*mo)?", r"t[a@*]ng?\s*[i1*]n[a@*](?:\s*mo)?", r"t\*ngina",
+    r"p[uo]ta", r"g[a@*]go", r"ulol", r"bobo", r"tanga", r"tarantado", r"punyeta", r"pakyu",
+    r"inutil", r"hinayupak", r"lintik",
+    r"f[u*]+ck(?:ing|in|er|ers|s|ed)?", r"f\*+k", r"fck(?:ing|in|er)?", r"fuk(?:ing|in|er)?", r"wtf", r"stfu",
+    r"shit(?:s|ty|head)?", r"bullshit",
+    r"bitch\w*", r"asshole", r"damn\s+you",
+]
+AIMED_WORDS = [r"stupid", r"idiot", r"dumb", r"useless", r"hayop", r"leche", r"bwisit"]
+INSULT = re.compile(
+    r"(?<![a-z0-9])(?:" + "|".join(INSULT_WORDS) + r")(?![a-z0-9])"
+    r"|(?<![a-z0-9])(?:" + "|".join(AIMED_WORDS) + r")\s+(?:ka|kayo|mo|you|bot)\b"
+    r"|\b(?:you|ur|your|you're|youre)\s+(?:so\s+|such\s+an?\s+|an?\s+)?(?:" + "|".join(AIMED_WORDS) + r")\b",
+    re.IGNORECASE)
+
+
+def is_insult(question):
+    return bool(INSULT.search(question.lower()))
+
+
 VAGUE_FOLLOW_UPS = {
     "how long",
     "how long does it take",
@@ -439,6 +466,9 @@ def answer_with_path(question):
     "passages", and "" for a reply that is not an answer. This is the one place that
     decides, so nothing else has to work it out again.
     """
+    # First, so that no fact or passage is ever shown for an insult.
+    if is_insult(question):
+        return OFF_TOPIC_REPLY, [], "off_topic", ""
     penalty = answer_from_penalty_fact(question)
     if penalty:
         return penalty[0], penalty[1], penalty[2], "penalty_fact"
