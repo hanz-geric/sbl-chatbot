@@ -4,7 +4,7 @@ import numpy
 
 import facts
 from clean import clean_context
-from generator import OFF_TOPIC_REPLY
+from replies import OFF_TOPIC_REPLY
 from retrieval import all_docs, embeddings, search, search_with_distance
 
 # Answerable test-set questions fit at or below 1.29; the sixth held-out question

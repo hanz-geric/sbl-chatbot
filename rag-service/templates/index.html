@@ -528,14 +528,14 @@
             form.reset();
             chatbox.innerHTML += `
                 <div class="user"><div class="text">${escapeHtml(question)}</div></div>
-                <div class="bot waiting">Searching the knowledge base and writing an answer. This can take up to 30 seconds</div>
+                <div class="bot waiting">Searching the knowledge base…</div>
             `;
             chatbox.scrollTop = chatbox.scrollHeight;
             setControlsDisabled(true);
 
             fetch('/ask', { method: 'post', body: formData })
                 .then(response => {
-                    // JSON means an error; plain text is the answer as gemma writes it
+                    // JSON means an error; plain text is the answer, copied from the knowledge base
                     if (response.headers.get('Content-Type').startsWith('application/json')) {
                         return response.json().then(data => {
                             document.getElementById('message').innerHTML = escapeHtml(data.message);

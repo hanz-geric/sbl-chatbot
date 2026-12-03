@@ -188,7 +188,7 @@ sbl-chatbot/
    ├─ facts.py
    ├─ retrieval.py
    ├─ answer.py
-   ├─ generator.py
+   ├─ replies.py
    ├─ search.py
    ├─ ask.py
    ├─ app.py
@@ -199,7 +199,7 @@ sbl-chatbot/
    ├─ test_evaluate_retrieval.py
    ├─ test_facts.py
    ├─ test_retrieval.py
-   ├─ test_generator.py
+   ├─ test_no_llm.py
    ├─ test_scrape.py
    ├─ templates/
    │  ├─ index.html
@@ -408,7 +408,8 @@ When the facts are valid, the build prints the count per attribute. The facts fi
 | `retrieval.py` | Performs Chroma vector search and BM25 keyword search, ranks the results, and combines them using reciprocal rank fusion. |
 | `answer.py` | Public answer function. Checks scoped penalty facts, then retrieval; returns the fact or first cleaned passage, sources, and answer kind. |
 | `clean.py` | Contains `clean_context()`, the one place that strips team notes from a passage. Used by `build_index.py` and `answer.py`. |
-| `generator.py` | Contains `OFF_TOPIC_REPLY` and `NO_RESULTS_REPLY`. It does not generate answers using an LLM. |
+| `replies.py` | Contains the fixed replies `OFF_TOPIC_REPLY` and `NO_RESULTS_REPLY` (named `generator.py` until 2026-12-03; nothing is generated). |
+| `test_no_llm.py` | Fails if any app file imports a text-generation model or web-search client, if `requirements.txt` lists one, or if a template says a model writes the answers. |
 | `app.py` | Flask application, request validation, SQLite chat history, and HTTP routes. |
 | `ask.py` | Terminal interface for asking questions using `answer()`. |
 | `search.py` | Debugging utility for inspecting retrieval results. |
@@ -522,7 +523,7 @@ OFF_TOPIC_REPLY = "I can only help with small business and livelihood questions 
 NO_RESULTS_REPLY = "I can help with small business and livelihood questions for Baguio City and Benguet, such as registering a business, permits, loans and training. What would you like to know?"
 ```
 
-`NO_RESULTS_REPLY` remains defined in `generator.py`, but the current answer flow uses an office-specific no-match reply when no sufficiently relevant passage is found.
+`NO_RESULTS_REPLY` remains defined in `replies.py`, but the current answer flow uses an office-specific no-match reply when no sufficiently relevant passage is found.
 
 ---
 
@@ -725,3 +726,17 @@ For Issue #49, the active answering architecture is:
 7. `evaluate_retrieval.py` (#52) measures which retrieval setup puts the right passage first. Run it after each round that changes retrieval or the knowledge base.
 
 The current architecture does not use an agent, router, LLM answer generator, or web-search tool.
+
+### Where every answer comes from
+
+Every reply the app gives is one of three things, and nothing else:
+
+1. **A value from `data/facts.json`**, with the chunk it was taken from and the date it was checked (`path` is `fact` or `penalty_fact`).
+2. **Sentences copied word for word from an indexed chunk**, with that chunk as the source (`path` is `passages`). Nothing is reworded.
+3. **A fixed decline line** that names where to ask (`kind` is `no_match` or `off_topic`).
+
+No language model writes, rewrites or summarises any reply. Nothing is fetched from the internet while the app runs: `crawl.py` and `scrape.py` collected the pages once, when the knowledge base was built.
+
+The one pretrained model is `sentence-transformers/all-MiniLM-L6-v2`, used in `retrieval.py` and `build_index.py`. It turns a question and each passage into numbers so that passages can be ranked by meaning, alongside BM25 keyword ranking computed from our own data. It never produces text. Whether to keep it is with the instructor (asked 2026-12-03).
+
+`test_no_llm.py` keeps this true: it fails if a text-generation model or web-search client is added to the app or to `requirements.txt`.

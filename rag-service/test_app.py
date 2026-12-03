@@ -6,7 +6,7 @@ import pytest
 
 import app
 from app import format_answer
-from generator import NO_RESULTS_REPLY
+from replies import NO_RESULTS_REPLY
 
 
 @pytest.fixture
