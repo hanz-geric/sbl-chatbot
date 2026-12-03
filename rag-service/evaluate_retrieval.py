@@ -50,6 +50,11 @@ def label(doc):
 def top_three(found):
     return "; ".join(label(doc) for doc in found[:3]) or "nothing"
 
+def is_decline(question):
+    # Anything that is not an answer question. A whitelist would drop a type that is
+    # neither listed nor "answer" from both groups, and the totals would stop adding up.
+    return question["type"] != "answer"
+
 
 if __name__ == "__main__":
     setups = [("BM25 only", bm25_only), ("vector only", vector_only), ("hybrid", hybrid), ("hybrid, no hand-checked preference", hybrid_no_bonus)]
@@ -66,7 +71,7 @@ if __name__ == "__main__":
         print(f"{name}: done", flush=True)
 
     answered = [q for q in questions if q["type"] == "answer"]
-    declines = [q for q in questions if q["type"] != "answer"]
+    declines = [q for q in questions if is_decline(q)]
 
     summary = [
         f"| Setup | hit@1 (strict) | hit@3 | top passage needs a check | declined ({len(declines)} questions) | \"Not covered\" on top |",

@@ -676,6 +676,18 @@ None of the 10 decline questions is declined. Re-run it after any change to retr
 
 ---
 
+### Extractive-answer evaluation (#57)
+
+- Evaluated 80 questions; Scorer A mean: 4.18/5; average response time: 1.07 seconds.
+- Group means: T 4.18, H 4.60, V 3.95.
+- Decline accuracy: 4/7 (57.1%). The decline set was reclassified this run from ten
+  questions to seven (T46, H07 and T49 moved from `decline` to `answer`); the same four
+  successes are 4/10 (40%) on the previous testset, so this is a change in classification
+  rather than in behaviour.
+- All 80 Scorer A `made_up` flags were `no`.
+- A second independent scorer is still outstanding; Scorer B's current file is a copy of Scorer A and is not treated as independent.
+- See `docs/evaluation_extractive.md` for the full comparison with v5, retrieval results and regressions.
+
 ## 12. Known limitations
 
 - Answers are extractive. The system joins the best sentences of the top three passages; it does not rewrite them into a conversational answer.
