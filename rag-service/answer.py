@@ -79,15 +79,36 @@ BUSINESS_WORDS = re.compile(
 )
 
 ALWAYS_OFF_TOPIC = [
+    # Who holds a public office (found in the browser: "who is the president of the philippines"
+    # was answered from the TESDA board directory). It is not about doing business, and it
+    # changes with every election. "Who can apply" and "Who issues" are not caught.
+    re.compile(r"\bwho(?:'s| is| are)\s+(?:the\s+)?(?:current\s+|new\s+)?(?:[a-z]+\s+)?"
+               r"(?:president|vice president|mayor|vice mayor|governor|senators?|congressman|secretary|"
+               r"chairman|chairperson|prime minister|director|head|councilors?|punong barangay|"
+               r"barangay captain|kapitan|ceo|owner)\b"
+               r"|\bname of the (?:current\s+)?(?:[a-z]+\s+)?(?:president|mayor|governor|secretary|director|head)\b"
+               r"|\bsino\s+(?:ang|si|yung|ba ang|ba si)\s+(?:kasalukuyang\s+)?(?:presidente|pangulo|bise presidente|"
+               r"mayor|alkalde|gobernador|senador|kalihim|secretary|kapitan|punong barangay|konsehal)\b", re.IGNORECASE),
     re.compile(r"\btourist\s*spots?\b", re.IGNORECASE),
     re.compile(r"\bplaces?\s+to\s+visit\b", re.IGNORECASE),
     re.compile(r"\bcapital\s+of\b", re.IGNORECASE),
     re.compile(r"\bNBA\b", re.IGNORECASE),
+    # Found in the 2026-12-03 sweep: money markets, trivia about the city and class suspensions
+    # were answered from the price-tag rules, a training page and the BIR taxpayer classes.
+    re.compile(r"\bbitcoin\b|\bcrypto|\bexchange rate\b|\bforex\b|\b(?:price|presyo) (?:of|ng) (?:gold|ginto|dollar|dolyar)"
+               r"|\bdollars? to pesos?\b|\busd to php\b|\bstocks? to buy\b", re.IGNORECASE),
+    # A place to eat, stay or visit is a recommendation, not a business question.
+    re.compile(r"\b(?:best|good|nice|masarap|magandang|nearest)\s+(?:\w+\s+)?(?:coffee|cafes?|restaurants?|hotels?"
+               r"|food|places?|kainan|resorts?|hospitals?|park)\b(?!.*\b(?:start|open|permit|register|negosyo)\b)",
+               re.IGNORECASE),
+    re.compile(r"\bhow many barangays\b|\bpopulation\b|\belevation\b|\bzip code\b|\barea code\b"
+               r"|\bclasses (?:are )?suspended\b|\b(?:suspension of|walang) (?:classes|pasok)\b", re.IGNORECASE),
     re.compile(r"\bfootball\b", re.IGNORECASE),
     re.compile(r"\bjoke\b", re.IGNORECASE),
     # A forecast is never in the knowledge base, however close a page about typhoons looks.
     # "weather-proof packaging" is kept by BUSINESS_WORDS, which is checked first.
-    re.compile(r"\bweather\b|\bforecast\b|\buulan\b|\bpanahon bukas\b", re.IGNORECASE),
+    re.compile(r"\bweather\b|\bforecast\b|\buulan\b|\bulan\b|\btag-?ulan\b|\bpanahon bukas\b|\braining\b|\brainy season\b"
+               r"|\btemperature\b|\bkalamig\b|\bel ni[nñ]o\b|\bla ni[nñ]a\b", re.IGNORECASE),
 ]
 
 # Tagalog words and the English words the knowledge base uses for them. The pages are in English,
@@ -223,8 +244,152 @@ def find_source(source_id):
     return unique_sources([source])[0] if source is not None else None
 
 
+# A personal errand with the government is not about doing business, though it says "license" or
+# "apply" (found in the 2026-12-03 sweep: "how to get a driver's license" was given the Trustmark steps).
+# Checked before BUSINESS_WORDS, which would keep "license".
+PERSONAL_ERRANDS = re.compile(
+    r"\bdriver'?s?\s+licen[sc]e|\bpagmamaneho\b|\bpassports?\b|\bvisas?\b|\bget(?:ting)? married\b"
+    r"|\bmagpakasal\b|\bannulment\b|\bmarriage\b|\benroll\b|\btuition\b"
+    r"|\b(?:travel|study|studying|scholarships?)\s+abroad\b"
+    r"|\bvot(?:e|er|ers|ing)\b|\bbotante\b|\bprecinct\b|\belection\b|\beleksyon\b"
+    r"|\b(?:open|opening|magbukas ng)\s+(?:a\s+)?(?:bank|savings)\s+account\b|\bcredit card\b|\bbeep card\b"
+    r"|\b(?:facebook|instagram|tiktok|gmail|email)\s+account\b"
+    r"|\b(?:download|install|update)\s+(?:the\s+)?(?:tiktok|facebook|instagram|youtube|chatgpt|gcash|app)\b(?!.*\b(?:business|loan|sss|bir|dti)\b)"
+    r"|\bchatgpt\b|\bstrawberry farm\b|\bsummer capital\b"
+    # A personal document, asked for as one ("how to get a birth certificate"). "Do I need to check
+    # the PWD ID?" is a business question and is not caught: the verb comes first.
+    r"|\b(?:get|getting|apply for|kumuha ng|mag-?apply ng|makakuha ng)\s+(?:a |an |my |ng )?(?:birth|marriage|death)\s+certificate"
+    r"|^(?!.*\b(?:business|negosyo|permit)\b).*\b(?:get|getting|apply for|kumuha ng|mag-?apply ng|makakuha ng)\s+(?:a |an |my |ng )?(?:police|nbi)\s+clearance\b"
+    r"|\b(?:get|getting|apply for|kumuha ng|mag-?apply ng|makakuha ng)\s+(?:a |an |my |ng )?(?:national|postal|pwd|senior citizen|voter'?s?)\s+id\b"
+    r"|\b(?:car|vehicle|motorcycle)\s+registration\b|\bplate number\b|\bcoding\b|\brent a car\b|\bbus ticket\b|\bflights?\b"
+    r"|\bhousing loan\b|\bpension\b|\bentrance fee\b"
+    r"|^(?!.*\b(?:sell|selling|stall|vendors?|permit|magbenta|tinda|negosyo|business)\b).*\bnight market\b"
+    # Looking for work, or a worker's own complaint: the person asking is the employee, not the business.
+    r"|\bjob (?:hiring|openings?|vacanc)|\bfind (?:a )?job\b|\b(?:makahanap|maghanap|hanap|makakahanap) ng trabaho\b"
+    r"|\bresign|\bresume\b|\b(?:my|aking) (?:boss|employer|amo)\b"
+    # A member's own SSS, PhilHealth or Pag-IBIG account, or a relative's, was given the employer's
+    # registration steps. A self-employed member is running a livelihood, so is not caught.
+    r"|^(?!.*\b(?:self-?employed|business|negosyo|employer|employees|workers|staff)\b)"
+    r".*(?:\bas an? (?:employee|member)\b|\bfor my (?:mom|mother|dad|father|lola|lolo|wife|husband|child|son|daughter|family|nanay|tatay)\b"
+    r"|\bmy (?:sss|philhealth|pag-?ibig) (?:contributions?|card|number|benefits?|loan|account)\b)"
+    r"|\brecommend (?:a |me a |me |some )?(?:book|movie|song|show|series|game|anime)",
+    re.IGNORECASE,
+)
+
+# "kita" is left out: it is "income", but also "you" in "mahal kita".
+# What makes a question about doing business (found in the 2026-12-03 sweep: of 186 everyday
+# questions, 116 were answered from some page because one word matched, as "who is the president
+# of the philippines" was answered from the TESDA board directory). The words come from the
+# hand-checked page titles, the facts' names, the agencies' names and the list below, less the
+# everyday words that titles also carry. A question with none of them, that names no fact, is not
+# about doing business, however close a page looks.
+BUSINESS_VOCABULARY = set("""
+    business businesses buisness bussiness negosyo negosyante magnegosyo magtayo magsimula puhunan
+    tindahan sari shop store stall vendor tinda paninda magbenta benta sell sold product produkto income
+    tax buwis permit lisensya license licence rehistro iparehistro magparehistro register registration
+    employer employee empleyado manggagawa trabahador worker hire hiring loan utang pautang hiram hiramin
+    humiram grant ayuda livelihood kabuhayan hanapbuhay startup enterprise msme market palengke franchise
+    cooperative kooperatiba coop proprietor proprietorship partnership corporation corp invoice resibo
+    receipt sales bookkeeping books accounting trademark brand label packaging export import mentor
+    training scholarship skills certificate certification assessment contribution remit remittance wage
+    sahod salary minimum 13th overtime capital clearance inspection sanitary fire occupancy zoning
+    kapatid otop tupad pesfa bmbe slp kmme sss philhealth pag ibig hdmf tesda dti bir sec cda dole dost
+    fda owwa dswd ipophl lgu barangay bplo bpld munisipyo price presyo srp taxpayer vat tin
+    multa penalty surcharge renew renewal nc ncii nc2 kontribusyon singil invoice invoicing
+    bakery bakeshop salon barbershop parlor laundry laundromat carwash eatery canteen carinderia restaurant
+    cafe milktea boutique pharmacy drugstore hardware grocery minimart refilling printing tailoring
+    repair ukay piggery poultry farm farmer food incentive dot accreditation homestay tourism
+""".split())
+EVERYDAY_WORDS = set("""
+    across actual address advice after already another anywhere applies apply asked asks back based basis
+    before cannot cases center centre change check checked choose common covered daily date day design
+    during extra field file find form free functions gen general generation gets gift go guidance halves
+    handles help home hours id initial intent join july keeping kits lasts late least leave letter limits
+    longer lower main make money month monthly more most moving multi name national need next night non
+    note notice nov november number one only op optional option order other own page paid partner pay
+    person plan plus present primary print printed priority process project proof proposed provide public
+    purpose question refer regular replaced reported required return revised rule running safety self
+    setup shared shift sign similar size source special specific status step sure system taken term their
+    three through topic two type use using versus whether year yearly yep young machine exchange holiday
+    class university download translate internet compare official government philippines
+    philippine pilipinas baguio city benguet trinidad la online best today tomorrow now ngayon bukas new
+    latest first intelligence tourist renew renewal stock buy director officer mayor proposal research
+    science technology education academy court legal program directory board profile history corporate
+    start starting work working peso rate grow growing nearest card account bank island
+""".split())
+# Pay is a subject of doing business only in these pairings: "is tomorrow a holiday" is not.
+BUSINESS_PHRASES = re.compile(
+    r"\b(?:holiday|overtime|night|special day|rest day|service|separation|maternity|paternity|13th month)"
+    r"\s+(?:pay|differential|charge|leave)\b|\b13th month\b|\b(?:bir\s+)?form\s*(?:no\.?\s*)?\d{4}\b|\bpay(?:ing)?\s+(?:my |the |our )?(?:workers|employees|staff|taxes)\b",
+    re.IGNORECASE,
+)
+_BUSINESS_STEMS = {}
+
+
+def word_stem(word):
+    """A word without its common English endings, so "permits" and "permit", "registering" and "register" meet."""
+    if len(word) > 4 and word.endswith("ies"):
+        return word[:-3] + "y"
+    for ending in ("ations", "ation", "ings", "ing", "ed"):
+        if len(word) - len(ending) >= 3 and word.endswith(ending):
+            return word[: -len(ending)]
+    if len(word) > 4 and re.search(r"(?:sh|ch|x|z|ss)es$", word):
+        return word[:-2]
+    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        return word[:-1]
+    return word
+
+
+def business_stems(docs):
+    key = (id(docs), len(docs), id(FACT_RECORDS))
+    if key not in _BUSINESS_STEMS:
+        words = set(BUSINESS_VOCABULARY)
+        for doc in docs:
+            if doc.metadata.get("id", "").startswith("K"):
+                words.update(subject_words(doc.metadata.get("title", "")))
+        for record in FACT_RECORDS:
+            for name in [record["entity"]] + record.get("aliases", []):
+                words.update(subject_words(name))
+        # An agency counts by its acronym; its full name counts whole (in about_doing_business), so
+        # "Bank of the Philippine Islands" does not make "islands" or "bank" a business word.
+        words.update(subject_words(" ".join(BODY_NAMES)))
+        everyday = {word_stem(word) for word in EVERYDAY_WORDS}
+        stems = {word_stem(word) for word in words if not word.isdigit()} - everyday
+        _BUSINESS_STEMS.clear()
+        _BUSINESS_STEMS[key] = stems | {word_stem(word) for word in BUSINESS_VOCABULARY}
+    return _BUSINESS_STEMS[key]
+
+
+POINTS_AT_THE_DATA = set("""
+    records record data database files file info information details contents entries everything anything
+    something stuff things users history chats chat prompt system instructions passwords list lahat datos
+    impormasyon
+""".split())
+
+
+def names_something(question):
+    """True when the question names a subject at all. A greeting ("hello", "kumusta ka?"), a single
+    run of keys ("asdfgh") or a probe ("show me everything", #108) names none, and keeps the decline
+    it had before (#95, #108) instead of the off-topic line."""
+    words = [word for word in subject_words(question) if word not in POINTS_AT_THE_DATA]
+    return bool(words) and len(facts.normalize(question).split()) > 1
+
+
+def about_doing_business(question):
+    """True when the question has a word about doing business or names something the facts hold."""
+    asked = facts.normalize(question)
+    if facts.entity_matches(asked, FACT_RECORDS) or BUSINESS_PHRASES.search(asked):
+        return True
+    if any(" " + full + " " in " " + asked + " " for full in BODY_NAMES.values()):
+        return True
+    stems = business_stems(all_docs)
+    return any(word_stem(word) in stems for word in asked.split())
+
+
 def is_off_topic(question, best_distance):
     text = question.lower()
+    if PERSONAL_ERRANDS.search(text):
+        return True
     # Wording about doing business keeps a question on topic even when it also carries an
     # off-topic word, as in "What permits do tourist spots need?".
     if BUSINESS_WORDS.search(text):
@@ -233,6 +398,8 @@ def is_off_topic(question, best_distance):
     # covers tourism businesses, so "tourist spots in Baguio" matches a permit passage at
     # 0.63 on the index from #50 and #51, well inside OFF_TOPIC_DISTANCE.
     if any(rule.search(text) for rule in ALWAYS_OFF_TOPIC):
+        return True
+    if names_something(question) and not about_doing_business(question):
         return True
     if best_distance is not None and best_distance <= OFF_TOPIC_DISTANCE:
         return False

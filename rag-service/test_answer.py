@@ -411,7 +411,7 @@ def test_a_question_heading_keeps_the_answer_under_it(found):
 def test_an_empty_top_passage_does_not_raise(found):
     found([passage("K999", "01.4 Cross-reference", ""), passage("K006", "01.3 Renewal", "Valid for five years.")])
 
-    text, _, kind = answer("What happens after five years?")
+    text, _, kind = answer("What happens to my business name after five years?")
 
     assert kind == "answer"
 
