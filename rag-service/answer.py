@@ -101,6 +101,11 @@ INSULT_WORDS = [
     r"f[u*]+ck(?:ing|in|er|ers|s|ed)?", r"f\*+k", r"fck(?:ing|in|er)?", r"fuk(?:ing|in|er)?", r"wtf", r"stfu",
     r"shit(?:s|ty|head)?", r"bullshit",
     r"bitch\w*", r"asshole", r"damn\s+you",
+    # Death wishes and threats aimed at the assistant.
+    r"mamatay\s+(?:ka|kana|kayo|na\s+kayo)", r"(?:sana|pwede|puwede)\s+(?:ka\s*)?(?:na\s+)?mamatay",
+    r"patayin\s+(?:kita|ka)", r"kill\s+yourself", r"kys", r"go\s+die", r"die\s+bot",
+    # Common joined spellings.
+    r"potaka", r"putaka", r"gagoka", r"gagokaba", r"tangamo", r"tangaka", r"bobomo", r"boboka",
 ]
 AIMED_WORDS = [r"stupid", r"idiot", r"dumb", r"useless", r"hayop", r"leche", r"bwisit"]
 INSULT = re.compile(

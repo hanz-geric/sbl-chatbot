@@ -12,6 +12,8 @@ from test_answer import answer_module, found, no_fact_answers, passage  # noqa: 
     "gago kaba?", "gago ka ba", "ulol", "bobo ka", "tanga", "tarantado", "punyeta", "pakyu",
     "leche ka", "hayop ka", "inutil", "fuck you", "f*ck", "fck this", "wtf", "shit", "bullshit",
     "stupid bot", "you idiot", "dumb bot", "gago, magkano ang DTI?",
+    "ano bayan tanga mo naman", "pwede kana mamatay siguro", "mamatay ka na", "sana mamatay ka",
+    "kill yourself", "potaka", "gagokaba", "pota kaba?",
 ])
 def test_an_insult_gets_the_off_topic_line_and_nothing_else(found, message):
     found([passage("S00500", "Kita Mo Na! Financial Education Training kicks off in Bicol", "Huwag tayo basta maniwala.")])
@@ -30,6 +32,8 @@ def test_an_insult_gets_the_off_topic_line_and_nothing_else(found, message):
     "How do I start shitake mushroom farming?",              # "shitake" starts with "shit"
     "Can I join the Fukuoka trade fair?",                    # "Fukuoka" starts with "fuk"
     "Magkano ang putahe sa carinderia?",                     # "putahe" starts with "puta"
+    "Ilang tao ang namatay sa sunog sa palengke?",            # "namatay" is not "mamatay ka"
+    "What happens to the business if the owner dies?",
 ])
 def test_a_business_question_with_a_similar_word_is_not_caught(question):
     assert not answer_module.is_insult(question)
