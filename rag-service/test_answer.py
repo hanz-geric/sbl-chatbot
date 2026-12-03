@@ -1095,3 +1095,57 @@ def test_a_question_typed_in_capitals_is_answered_like_any_other():
     assert answer_module.named_bodies("How do I close my BDO account?") == {"BDO"}
     assert answer_module.named_bodies("HOW DO I CLOSE MY BDO ACCOUNT?") == {"BDO"}
     assert answer_module.named_bodies("WHAT ARE THE BENEFITS OF A BMBE?") == set()
+
+
+def test_a_towns_permit_page_names_that_towns_office():
+    # office_for() maps every section under 02 to Baguio's Permits and Licensing Division, so a
+    # Bokod page told a Bokod owner to ask Baguio. for_place() scopes the passages, but the
+    # sentences that name an office are built afterwards by no_match_for() and with_advisory()
+    # and were scoped by nothing: the same family as #84 and #87, one layer down.
+    bokod = passage("K020", "02.11 Business permit in Bokod, Benguet > Requirements and steps",
+                    "Bokod, Benguet, new or renewed Mayor's Permit.", section="02.11")
+
+    office = answer_module.office_for(bokod)
+
+    assert "Baguio" not in office
+    assert "Bokod" in office
+
+
+def test_a_towns_health_page_names_that_towns_health_office():
+    # Section 13 mapped to Baguio's City Health Services Office, but 13.5 is Tuba's sanitary
+    # permit page and Tuba's own health office sets those fees.
+    tuba = passage("K021", "13.5 Food businesses > Sanitary permit and health certificate in Tuba, Benguet",
+                   "In Tuba, Benguet, every business needs a sanitary permit.", section="13.5")
+
+    assert answer_module.office_for(tuba) == "the Tuba Municipal Health Services Office"
+
+
+def test_baguio_and_cross_town_pages_keep_the_general_office():
+    # Baguio's own pages must not be renamed, and 02.7 names four towns, so there is no single
+    # local office to name for it: it falls through rather than guessing one.
+    baguio = passage("K022", "02.2 Documentary requirements for a new business permit in Baguio City",
+                     "Baguio City requirements.", section="02.2")
+    shared = passage("K023", "02.7 Business permits in other Benguet towns (La Trinidad, Itogon, Tuba, Bokod)",
+                     "Each municipality has its own revenue code.", section="02.7")
+
+    assert answer_module.office_for(baguio) == "Baguio City Permits and Licensing Division"
+    assert answer_module.office_for(shared) == "Baguio City Permits and Licensing Division"
+
+
+def test_a_baguio_only_body_under_a_placeless_title_is_left_out():
+    # 02.8's FAQ chunks share the title "Common questions - business permits", which names no
+    # place, so the title rule kept them for every town while the body answered for one city.
+    # #87 now declines for a town with no page, but Itogon, Tuba and Bokod have pages, so
+    # without this a Baguio sentence can still blend into their answers.
+    baguio_body = ("**I only sell online from home. Do I still need a business permit in Baguio?**\n"
+                   "Yes. Baguio's PLD has stated that online businesses must secure a business permit.")
+    general_body = ("**Is my DTI certificate enough?**\n"
+                    "No. DTI registers your business name. You still need a business permit and BIR registration.")
+    pairs = [(passage("K030", "02.8 Common questions - business permits", baguio_body, section="02.8"), 0.5),
+             (passage("K031", "02.8 Common questions - business permits", general_body, section="02.8"), 0.6)]
+
+    kept_bodies = [doc.page_content for doc, _ in
+                   answer_module.for_place("What are the requirements for a business permit in Itogon?", pairs)]
+
+    assert len(kept_bodies) == 1
+    assert "DTI registers your business name" in kept_bodies[0]

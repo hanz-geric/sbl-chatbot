@@ -315,12 +315,35 @@ def asked_town(question):
     return town
 
 
+# The sections a city or municipality administers itself: permits, food-business health
+# clearances and retiring a permit. These are also the sections whose office is LGU-specific
+# (LOCAL_OFFICES below). Only here does a body naming one town mean the passage is about that
+# town: a nationwide DTI or BIR page may name Baguio several times and still answer for everyone.
+LGU_SECTIONS = ("02", "13", "15")
+
+
 def place_of(doc):
-    """The town a passage belongs to, or None when it serves more than one."""
+    """The town a passage belongs to, or None when it serves more than one.
+
+    The title decides where it names a place. Where it names none, the body decides, but only for
+    a section the LGU itself administers: a title like "Common questions - business permits" says
+    nothing while its body answers for one city only ("Baguio's PLD has stated..."), and that
+    passage must not be served to an owner in another town. A body naming two places, or the
+    province, is general and belongs to neither.
+    """
     title = doc.metadata.get("title", "")
     if COVERS_MORE.search(facts.normalize(title)):
         return None
-    return town_named(title)
+    named = town_named(title)
+    if named:
+        return named
+    section = doc.metadata.get("section", "")
+    if not any(section == prefix or section.startswith(prefix + ".") for prefix in LGU_SECTIONS):
+        return None
+    body = facts.normalize(getattr(doc, "page_content", "") or "")
+    if COVERS_MORE.search(body) or PROVINCE.search(body):
+        return None
+    return town_named(body)
 
 
 def for_place(question, pairs):
@@ -418,8 +441,21 @@ def for_category(question, pairs):
     return kept
 
 
+# Two of the section offices below are Baguio City's own: the permits division and the city
+# health office. A passage about another LGU has to name that LGU's office instead, or a Bokod
+# owner is told to ask Baguio. The town comes from place_of(), the same rule for_place() uses.
+LOCAL_OFFICES = {
+    "02": "the {town} Business Permits and Licensing Office",
+    "13": "the {town} Municipal Health Services Office",
+}
+
+
 def office_for(doc):
-    """The office to name for a passage: its agency, else the office for its section."""
+    """The office to name for a passage: its agency, else the office for its section.
+
+    A section office that belongs to one LGU is replaced by the office of the town the passage is
+    about, so the sentence naming an office is scoped like the passage it comes from.
+    """
     if doc is None:
         return "DTI, DOLE or DSWD Cordillera (CAR)"
     metadata = doc.metadata
@@ -428,6 +464,12 @@ def office_for(doc):
         office = agency
     else:
         section = metadata.get("section", "")
+        town = place_of(doc)
+        if town and town != "Baguio City":
+            local = next((form for prefix, form in LOCAL_OFFICES.items()
+                          if section == prefix or section.startswith(prefix + ".")), "")
+            if local:
+                return local.format(town=town)
         offices = {
             "01.3": "SEC",
             "01.4": "CDA",

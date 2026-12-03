@@ -548,3 +548,33 @@ def test_the_other_chunks_of_a_dropped_press_release_go_too():
     kept = [d.metadata["id"] for d in build_index.prepare_chunks([], [first, rest, keep])["documents"]]
 
     assert kept == ["S912"]
+
+
+def test_no_section_disagrees_about_the_place_its_titles_name():
+    """A real-data check, not a unit test of the builder.
+
+    place_of() scopes a passage by the place its title names, so two chunks of one section whose
+    headings name different places are scoped differently although they are the same document.
+    02.3's later bullets had lost "in Baguio City" from their heading, which left Baguio-only
+    text looking placeless and servable to any town.
+    """
+    import collections
+    import json
+    import pathlib
+
+    import answer
+    import facts
+
+    chunks = json.loads((pathlib.Path(__file__).parent / "data" / "chunks.json").read_text(encoding="utf-8"))
+    headings = collections.defaultdict(set)
+    for chunk in chunks:
+        headings[chunk["section"]].add(chunk["title"].split(" > ")[0].strip())
+
+    disagreeing = {}
+    for section, found in headings.items():
+        places = {(answer.town_named(heading),
+                   bool(answer.COVERS_MORE.search(facts.normalize(heading)))) for heading in found}
+        if len(places) > 1:
+            disagreeing[section] = sorted(found)
+
+    assert disagreeing == {}, f"sections whose headings name different places: {disagreeing}"
