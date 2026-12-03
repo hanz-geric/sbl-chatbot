@@ -459,3 +459,19 @@ def test_every_record_of_an_entity_has_the_same_aliases():
         aliases.setdefault(record["entity"], set()).add(tuple(record["aliases"]))
 
     assert [entity for entity, lists in aliases.items() if len(lists) > 1] == []
+
+
+def test_what_is_the_entity_goes_to_the_passages_even_when_an_attribute_is_asked():
+    # "What is Kapatid Mentor ME and who can join?" asked two things. The eligibility fact
+    # matched, so the facts answered and the passages were never consulted -- and the half that
+    # asks what the programme IS can only be answered by a passage. The page answers both.
+    programme = fact(id="F050", entity="DTI Kapatid Mentor ME", aliases=["Kapatid Mentor ME"],
+                     attribute="eligibility", value="Applicants must be at least 18")
+
+    assert ask("What is Kapatid Mentor ME and who can join?", [programme]) is None
+
+
+def test_what_is_the_fee_still_answers_from_the_facts():
+    # "What is" also opens an ordinary attribute question, where the fact is the better answer.
+    assert ask("What is the fee for DTI business name registration?", [fact()])[0].startswith("Fee")
+    assert ask("What is the DTI business name registration fee?", [fact()])[0].startswith("Fee")
