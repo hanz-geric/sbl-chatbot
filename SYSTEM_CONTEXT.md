@@ -488,11 +488,11 @@ Very short context-dependent follow-ups such as "how long," "when," "tell me," "
 
 ### Source format
 
-Sources are stored as JSON in `messages.sources`, as `{"path": "...", "items": [...]}` since #61, so the answer card can say which path answered. A row written before #61 holds a plain list and still renders; `get_messages()` accepts both and splits the items into `own_sources` and `related_sources`.
+Sources are stored in `messages.sources` as `{"path": ..., "items": [...]}` since #61, so the answer card can say which path answered without a new column. `path` is the value `answer_with_path()` already returns for #57 — `"penalty_fact"`, `"fact"` or `"passages"` — and `items` is the source list. A row written before #61 holds a plain list; `get_messages()` accepts both shapes and gives the template `path` (`""` for an older row), `own_sources` and `related_sources`, so the template shapes no data.
 
-A bot reply with sources renders as an **answer card** (#61): a label ("From the facts" for a fact or penalty-fact answer, "From the knowledge base" for a passage answer), a **From:** line naming the main source with its checked date and a link when it has one, and the collapsed **Related official pages** from #56. A reply with no sources — off-topic or no-match — stays a plain bubble with no card. The card's class is `answer-card`; `card` is the chat panel's own class.
+A reply with no sources -- off-topic or no-match -- stays a plain bubble with no card. The card's class is `answer-card`: `card` is the chat panel's own class, and reusing it made the card inherit the panel's full-height flex layout.
 
-A knowledge-base source has this structure:
+Each source object in `items` has this structure:
 
 ```json
 {
@@ -504,7 +504,13 @@ A knowledge-base source has this structure:
 }
 ```
 
-`checked` is present when the passage or fact has a date, always as `YYYY-MM-DD`. `related` is present and `true` only for a passage the answer did not use (#56).
+- `title`, `status`, and `url` describe the source passage.
+- `checked` is present when the passage or fact has a date, always as `YYYY-MM-DD`.
+- `related` is present and `true` only for a passage the answer did not use (#56).
+
+### Answer card
+
+A bot reply with sources renders as an **answer card** (#61): a label saying which path answered ("From the facts" for `fact` and `penalty_fact`, "From the knowledge base" for `passages`), the answer text, a **From:** line naming the first of `own_sources` with its checked date and a link when it has one, the remaining `own_sources` under **Other sources:**, and the collapsed **Related official pages** from #56. A reply with no sources — off-topic or no-match — stays a plain bubble with no card. An older row has no `path`, so its card shows no label. The card's class is `answer-card`, not `card`, which is the chat panel's own class.
 
 Sources must come from knowledge-base document metadata. Do not create sources from generated or invented content.
 
@@ -543,7 +549,7 @@ CREATE TABLE IF NOT EXISTS conversations (
 )
 ```
 
-- `sources` stores a JSON list of source objects or `NULL`.
+- `sources` stores `{"path": ..., "items": [...]}` as JSON, or `NULL` for a reply with no sources. The answer path lives in that object rather than in a new column (#61); a row written before #61 holds a plain list and still renders.
 - `messages.session_id` holds the conversation id.
 - The `conversations` row identifies the browser owner and stores the 40-character title from the first question.
 - Chat history is separated by conversation, and delete operations require both conversation id and owner.
@@ -674,6 +680,18 @@ Results from November 29, 2026, before #50 (details in `docs/evaluation_retrieva
 None of the 10 decline questions is declined. Re-run it after any change to retrieval or the knowledge base.
 
 ---
+
+### Extractive-answer evaluation (#57)
+
+- Evaluated 80 questions; Scorer A mean: 4.18/5; average response time: 1.07 seconds.
+- Group means: T 4.18, H 4.60, V 3.95.
+- Decline accuracy: 4/7 (57.1%). The decline set was reclassified this run from ten
+  questions to seven (T46, H07 and T49 moved from `decline` to `answer`); the same four
+  successes are 4/10 (40%) on the previous testset, so this is a change in classification
+  rather than in behaviour.
+- All 80 Scorer A `made_up` flags were `no`.
+- A second independent scorer is still outstanding; Scorer B's current file is a copy of Scorer A and is not treated as independent.
+- See `docs/evaluation_extractive.md` for the full comparison with v5, retrieval results and regressions.
 
 ## 12. Known limitations
 

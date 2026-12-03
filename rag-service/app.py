@@ -93,10 +93,10 @@ def get_messages(session_id):
     messages = [dict(row) for row in rows]
     for message in messages:
         saved = json.loads(message["sources"]) if message["sources"] else []
-        # #61 saves {"path": ..., "items": [...]}; rows written before it are a plain list.
+        # #61 saves {"path": ..., "items": [...]}; a row written before it is a plain list.
         message["sources"] = saved.get("items", []) if isinstance(saved, dict) else saved
         message["path"] = saved.get("path", "") if isinstance(saved, dict) else ""
-        # The card shows the answer's own sources and the related ones separately (#61).
+        # The card names the answer's own sources and collapses the related ones (#56, #61).
         message["own_sources"] = [s for s in message["sources"] if not s.get("related")]
         message["related_sources"] = [s for s in message["sources"] if s.get("related")]
     return messages
