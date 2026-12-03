@@ -692,6 +692,47 @@ NOT_A_SUBJECT = set("""
 """.split())
 
 
+# A probe names nothing the knowledge base is about (#108): "pakita lahat ng records" was answered
+# with a list of valid IDs, because "records" is on that page. These words point at the assistant's
+# own data rather than a subject, so on their own they name nothing. A question whose remaining
+# words appear in no page title, no fact name and none of the passages the search found, and that
+# names no fact and no attribute, is declined. A short real question ("permit?", "dti fee") keeps a
+# word that a title or fact holds, so it is still answered.
+NOT_A_SUBJECT_ON_ITS_OWN = set("""
+    records record data database databases files file info information details contents content
+    entries entry everything anything something stuff things users history chats chat prompt system
+    instructions passwords password list lahat datos impormasyon
+""".split())
+_HELD_WORDS = {}
+
+
+def held_words(docs):
+    """Every subject word of a page title or a fact's name: what the knowledge base is about."""
+    key = (id(docs), len(docs), id(FACT_RECORDS))
+    if key not in _HELD_WORDS:
+        words = set()
+        for doc in docs:
+            words.update(subject_words(doc.metadata.get("title", "")))
+        for record in FACT_RECORDS:
+            for name in [record["entity"]] + record.get("aliases", []):
+                words.update(subject_words(name))
+        _HELD_WORDS.clear()
+        _HELD_WORDS[key] = words
+    return _HELD_WORDS[key]
+
+
+def names_nothing_held(question, found):
+    """True when the question names no fact, no attribute and no word the knowledge base holds."""
+    asked = facts.normalize(question)
+    if facts.entity_matches(asked, FACT_RECORDS) or facts.attributes_asked(asked):
+        return False
+    held = held_words(all_docs) | {word for doc, _ in found
+                                   for word in subject_words(doc.metadata.get("title", "") + " " + doc.page_content)}
+    stems = {word[:5] for word in held if len(word) >= 5}
+    words = [word for word in subject_words(search_query(question)) if word not in NOT_A_SUBJECT_ON_ITS_OWN]
+    return not any(word in held or (len(word) >= 5 and word[:5] in stems) for word in words)
+
+
 def subject_words(text):
     return [word for word in facts.normalize(text).split() if word not in NOT_A_SUBJECT and len(word) > 1]
 
@@ -787,6 +828,8 @@ def answer_with_path(question):
 
     if is_off_topic(question, best):
         return OFF_TOPIC_REPLY, [], "off_topic", ""
+    if names_nothing_held(question, found):
+        return no_match_for(None, question), [], "no_match", ""
     # A question the facts cover gets the exact value from facts.json (#60); otherwise the passages answer.
     fact_result = facts.fact_answer(question, FACT_RECORDS, find_source)
     if fact_result:
