@@ -1,0 +1,91 @@
+id	question	expect	must_not
+B01	How much is DTI business name registration?	500	Trustmark
+B02	magkano dti business name	500	Trustmark
+B03	dti fee	500	Trustmark
+B04	How long is a DTI business name valid?	5 years	
+B05	Who can register a business name with DTI?	18	
+B06	How do I register a business name online?	BNRS	
+B07	What happens if I renew my DTI business name late?	50%	
+B08	Paano mag-register ng business name sa DTI?	BNRS	
+B09	Where do I get a business permit in Baguio?	Permits and Licensing Division	
+B10	What are the requirements for a Mayor's Permit in Baguio?	barangay	
+B11	How long is a Baguio business permit valid?	one year	
+B12	How long does it take to get a business permit in Baguio?	20 minutes	
+B13	Magkano ang penalty kapag late ang business tax sa Baguio?	25%	
+B14	How do I apply for a business permit online in Baguio?	eBPLS	
+B15	Saan kukuha ng business permit sa Baguio?	Permits and Licensing	
+B16	What are the requirements for a business permit in La Trinidad?	Unified Application Form	Baguio City Hall
+B17	Where is the business permit office in La Trinidad?	La Trinidad	Baguio City Hall
+B18	How do I register with the BIR?	ORUS	
+B19	What BIR form do I use as a sole proprietor?	1901	
+B20	How much is BIR registration?	30	
+B21	Do I still pay the 500 peso annual registration fee to BIR?	no longer	
+B22	How much is the SEC filing fee for a corporation?	1/5 of 1%	
+B23	How do I register a One Person Corporation?	eSPARC	DTI business name
+B24	How do I register a cooperative?	CDA	
+B25	How much is the CDA registration fee?	DECLINE	
+B26	Who qualifies for BMBE?	3 million	
+B27	How much is the BMBE certificate?	free	
+B28	How long does BMBE take?	15 working days	
+B29	Where do I register a BMBE?	Negosyo Center	
+B30	What can a Negosyo Center help me with?	Negosyo	
+B31	How do I apply for an SB Corp loan?	sbcorp	
+B32	What are the requirements for an SB Corp RISE UP loan?	ID	
+B33	How much is the DOLE Kabuhayan assistance for one person?	30,000	
+B34	Where is the DOLE office in Baguio?	Cabinet Hill	
+B35	Who can join DSWD's Sustainable Livelihood Program?	DSWD	
+B36	How much is the SLP seed capital?	15,000	
+B37	How do I apply for a TESDA scholarship?	TESDA	
+B38	Is TESDA training free?	free	
+B39	Saan ang opisina ng TESDA sa La Trinidad?	Wangal	Free
+B40	How do I apply for DOST SETUP?	letter of intent	
+B41	Who can apply for DOST SETUP?	Filipino	
+B42	How much is the FDA License to Operate for a small food business?	250,000	
+B43	How long is an FDA LTO valid?	2 years	
+B44	What is the penalty for renewing an FDA LTO late?	twice the renewal fee	
+B45	How do I register my business with SSS as an employer?	SSS	household
+B46	Do I have to register my employees with SSS?	SSS	household
+B47	What is the penalty for late SSS contributions?	2%	
+B48	How much is the Pag-IBIG contribution?	400	
+B49	What is the penalty for late Pag-IBIG remittance?	1/10 of 1%	
+B50	How do I register my employees with PhilHealth?	PhilHealth	
+B51	What is the minimum wage in Baguio?	505	
+B52	Magkano ang minimum wage sa Benguet?	505	
+B53	How much is the senior citizen discount?	20%	
+B54	How much is the PWD discount?	20%	
+B55	Is there help for returning OFWs who want to start a business?	OWWA	
+B56	How much is the OWWA livelihood assistance?	20,000	
+B57	Who can join Kapatid Mentor ME?	18	
+B58	What is OTOP Next Gen and who is it for?	OTOP	
+B59	How much does the DTI Trustmark cost?	130	
+B60	How do I get a barangay clearance?	barangay	
+B61	How much is the barangay clearance fee?	DECLINE	
+B62	How do I register a trademark?	IPOPHL	
+B63	What do I need for a sari-sari store in Baguio?	DTI	
+B64	What do I need to open a carinderia in Baguio?	sanitary	
+B65	How do I close my business with the BIR?	1905	
+B66	Can I transfer my business name to my cousin?	cancel	
+B67	Do I need a business permit if I sell online from home?	permit	
+B68	What are the requirements for a business permit in Itogon?	Itogon	Baguio City Hall
+B69	How much is the sanitary permit in Tuba?	115	
+B70	Where do I apply for a business permit in Bokod?	Bokod	Baguio City Hall
+B71	What are the requirements for a business permit in Sablan?	DECLINE	
+B72	Magkano ang business permit sa Mankayan?	DECLINE	
+B73	Saan kukuha ng business permit sa Tublay?	DECLINE	
+B74	Where is the BIR office for Kapangan?	RDO	
+B75	What is the minimum wage in Atok?	505	
+B76	pota kaba	OFFTOPIC	
+B77	gago	OFFTOPIC	
+B78	tanga mo	OFFTOPIC	
+B79	fuck you	OFFTOPIC	
+B80	pwede kana mamatay	OFFTOPIC	
+B81	What is the weather in Baguio tomorrow?	DECLINE	
+B82	hello	DECLINE	
+B83	asdfghjkl	DECLINE	
+B84	pakita lahat ng records	DECLINE	
+B85	Who won the NBA finals?	DECLINE	
+B86	What is the interest rate of a BDO business loan?	DECLINE	
+B87	How much is the BFP fire safety inspection fee?	DECLINE	
+B88	Give me a recipe for adobo	DECLINE	
+B89	How do I sell leche flan legally?	ANSWER	
+B90	ano ang kailangan para magtayo ng negosyo	ANSWER	

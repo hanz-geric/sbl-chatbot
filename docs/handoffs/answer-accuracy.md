@@ -36,6 +36,7 @@ Result with the stand-in:
 - **`assistant_voice.py`: the opening line is careful.**
   - Yes/no questions ("Kailangan ko pa bang magbayad…?") get "Here's what I found", not "Here's what you need".
   - Unreadable page titles ("Php 505.00", "2024", "UPDATED as of 23Jun2026_ANYO…", "Common questions across topics") are left out of it.
+- **Second commit: `check_answers.py` and `docs/test_questions_battery.tsv`.** The 90 new questions are kept, with the words each answer must contain. `check_answers.py` asks them and the 60 `testset.json` questions through the real search, grades each one, and writes `check_answers.html`, showing every answer as the chatbot shows it, with lists and tables, failures first. `test_check_answers.py` pins the grading.
 - **Tests:** new `test_answer_accuracy.py` (25 cases). One older test in `test_answer.py` now puts "DTI" in its made-up page, since it asks a DTI question.
 
 ## Not done or known problems
