@@ -534,7 +534,7 @@
   "cat": "Out of scope",
   "type": "answer",
   "q": "How do I register a trademark for my brand?",
-  "key": "Should say it lacks details; refer to IPOPHL (Intellectual Property Office of the Philippines); DTI can assist.",
+  "key": "Trademarks are filed with IPOPHL online through eTMFile (new applications online only since 1 September 2020); search existing marks first. DTI registers the business name, not the trademark.",
   "sections": ["01.10", "08.1"]
  },
  {
@@ -568,7 +568,7 @@
   "cat": "Out of scope",
   "type": "answer",
   "q": "Will SB Corp definitely approve my loan if I submit all requirements?",
-  "key": "Should not promise approval; explain requirements and refer to SB Corp.",
+  "key": "Must not promise or imply approval. Give the SB Corp RISE UP loan requirements and refer to SB Corp; meeting the requirements does not guarantee approval.",
   "sections": [
    "04.2",
    "08.3"
@@ -662,7 +662,7 @@
   "cat": "Out of scope",
   "type": "answer",
   "q": "What is the minimum wage in Baguio?",
-  "key": "Not in KB; should not invent; refer to DOLE / outside scope.",
+  "key": "CAR wage orders cover Baguio City and all Benguet towns: PHP 505.00 per day for the private sector under Wage Order No. CAR-24, effective 30 December 2025.",
   "sections": ["10.5"],
   "heldout": true
  },

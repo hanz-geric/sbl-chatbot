@@ -51,7 +51,9 @@ def top_three(found):
     return "; ".join(label(doc) for doc in found[:3]) or "nothing"
 
 def is_decline(question):
-    return question["type"] in ("decline", "off_topic")
+    # Anything that is not an answer question. A whitelist would drop a type that is
+    # neither listed nor "answer" from both groups, and the totals would stop adding up.
+    return question["type"] != "answer"
 
 
 if __name__ == "__main__":

@@ -29,6 +29,8 @@ These statistics cover the 75 answer responses with a path. The other five respo
 
 Seven questions were expected to be declined. Four were correctly classified as declines: T47, T50, H08 and H10. Decline accuracy is **4/7 (57.1%)**.
 
+Read that figure with the reclassification below in mind: the decline set went from ten questions to seven this run, because T46, H07 and T49 were retyped from `decline` to `answer`. The same four successes are **4/10 (40%)** against the previous testset, so the change from the earlier run is in how the questions are classified, not in how the system behaves. T46 and H07 are retyped on the evidence that the knowledge base now covers them (sections 01.10 Trademarks (IPOPHL) and 10.5 Minimum wage in Baguio City and Benguet); T49 is retyped because the loan requirements are covered, and its key still requires that the answer not promise approval.
+
 - H06 says the fee is not covered, but its kind is `answer` rather than a decline.
 - H09 discusses a CDA name-reservation fee although the question asks for the registration fee.
 - T48 supplies SEC fee information although the expected answer says to decline. The answer-evaluation question is in English, while the retrieval testset version is in Tagalog; confirm the intended expected-answer policy.
