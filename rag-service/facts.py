@@ -214,6 +214,31 @@ def terse_entity(asked):
     return None
 
 
+# "What is Kapatid Mentor ME and who can join?" asks what the thing is, which only a passage can
+# answer, and then asks an attribute. Answering from the fact ends the answer path, so the first
+# half is lost -- and the page that answers it usually answers the attribute too. A question that
+# asks what the entity IS therefore goes to the passages. "What is the fee for X" is not this one:
+# after the opener comes an attribute word, not the entity's name.
+DESCRIBES_ENTITY = r"\b(?:what(?: is| are|s)|ano(?: ba)? ang)\s+(?:a |an |the )?"
+
+
+# The name has to finish the clause. "What is the DTI business name registration fee?" starts
+# with the opener and the alias "DTI", but the question continues into the entity and ends in
+# an attribute, so it asks for that attribute and not for a description.
+AFTER_THE_NAME = r"(?![a-z0-9])(?=\s*$|\s+(?:and|at|or)\b)"
+
+
+def asks_what_it_is(question, entities, records):
+    """True when the question asks what one of the named entities is."""
+    for record in records:
+        if record["entity"] not in entities:
+            continue
+        for name in [record["entity"]] + list(record.get("aliases", [])):
+            if re.search(DESCRIBES_ENTITY + re.escape(normalize(name)) + AFTER_THE_NAME, question):
+                return True
+    return False
+
+
 def fact_answer(question, records=None, find_source=None):
     """(text, sources, kind) built from facts.json, or None when the facts say nothing.
 
@@ -239,6 +264,8 @@ def fact_answer(question, records=None, find_source=None):
     if not attributes and re.search(TIME_QUESTION, asked):
         return None
     if not attributes and re.search(DESCRIPTIVE_WORDS, asked):
+        return None
+    if asks_what_it_is(asked, entities, records):
         return None
 
     used = []
