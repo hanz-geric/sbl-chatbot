@@ -417,6 +417,35 @@ def combine_best_units(question, passages):
     return "\n".join(([heading] if heading else []) + [unit["text"] for unit in kept]), used
 
 
+# Only answer from a passage that shares the question's subject. Every word of an answer is from
+# the knowledge base, but a page about something else is still a wrong answer: "hello" was
+# answered with whatever scored highest. A passage is kept only if it shares a content word with
+# the question, or a word stem (the first five letters, so "register" meets "registration").
+# Grammar words in English and Tagalog do not count, nor do the words every page here contains.
+NOT_A_SUBJECT = set("""
+    a an the is are am was were be been do does did can could should would will shall may might must
+    have has had i me my we our us you your he she it its they them this that these those of in on at
+    to for from by with about as or and but if so than then there here what which who whom whose when
+    where why how much many long any some all no not yes please tell know get got want need up ok okay
+    hello hi hey thanks thank hmm
+    ba ang ng sa mga na ay ko mo ako ikaw ka siya kami tayo kayo sila po ho pa din rin lang naman nga
+    ito iyan iyon dito doon kung para may meron wala ano sino saan kailan bakit paano magkano ilan
+    gaano ni kay nang pwede puwede gusto kailangan kumusta kamusta
+    business businesses negosyo small owner owners
+""".split())
+
+
+def subject_words(text):
+    return [word for word in facts.normalize(text).split() if word not in NOT_A_SUBJECT and len(word) > 1]
+
+
+def shares_subject(question, doc):
+    asked = subject_words(question)
+    words = set(subject_words(doc.page_content))
+    stems = {word[:5] for word in words if len(word) >= 5}
+    return any(word in words or (len(word) >= 5 and word[:5] in stems) for word in asked)
+
+
 def with_advisory(text, question, top):
     """One fixed line for a question about something that changes (#56)."""
     if not TIME_WORDS.search(question):
@@ -465,8 +494,13 @@ def answer_with_path(question):
         return no_match_for(results[0]), [], "no_match", ""
     if best is not None and best > ANSWER_DISTANCE:
         return no_match_for(results[0]), [], "no_match", ""
-    text, used = combine_best_units(question, results[:MAX_PASSAGES])
-    text = with_advisory(text, question, results[0])
+    # The answer is built only from passages that share the question's subject; if none does,
+    # decline. Related sources (#56) are still chosen from everything the search found.
+    about = [doc for doc in results if shares_subject(question, doc)]
+    if not about:
+        return no_match_for(None), [], "no_match", ""
+    text, used = combine_best_units(question, about[:MAX_PASSAGES])
+    text = with_advisory(text, question, about[0])
     return text, with_related(unique_sources(used), used, results), "answer", "passages"
 
 

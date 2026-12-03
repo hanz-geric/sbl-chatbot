@@ -484,6 +484,8 @@ When a scoped penalty fact matches its subject or alias and the question's locat
 When no sufficiently relevant passage is found, the function returns a no-match reply that names the relevant office or the default DTI/DOLE/DSWD Cordillera offices, an empty sources list, and `no_match`.
 
 `ANSWER_DISTANCE = 1.29` is the answer cutoff. It was checked against `docs/testset.json` on 2026-11-30: 49 of 50 hybrid answer questions were inside the value; T36 was outside at 1.3729 (its vector result was 1.2871). Topic checks run in this order, because distance alone cannot decide: a question carrying business wording (`BUSINESS_WORDS`: business, livelihood, permit, licence, registration, requirements, fees, packaging, weather-proof) is never off-topic, so "What permits do tourist spots need?" is answered; a question matching `ALWAYS_OFF_TOPIC` (tourist spots, places to visit, capital of, NBA, football, joke) is off-topic however close the best passage is, because the knowledge base covers tourism businesses and "tourist spots in Baguio" matches a permit passage at 0.63; otherwise the shorter `OFF_TOPIC_KEYWORDS` list (weather, recipe, cook, sports, country) applies only when the best distance is above `OFF_TOPIC_DISTANCE = 1.0`, so a question about cooking food to sell is still answered.
+**Subject guard.** Just before the answer is built, passages that share no subject word with the question are left out (`shares_subject()`: a content word or a five-letter stem in common; grammar words in English and Tagalog, and words every page here contains such as "business" and "negosyo", do not count). If none is left, the reply is the default no-match line. Related sources (#56) are still chosen from everything the search found.
+
 Very short context-dependent follow-ups such as "how long," "when," "tell me," "so when," and "when will I receive notice" return `no_match` instead of borrowing an unrelated passage. They require conversation-context handling that is outside the current issue.
 
 ### Source format
@@ -569,6 +571,7 @@ CREATE TABLE IF NOT EXISTS conversations (
 | Chroma vector search | Finds passages based on semantic similarity to the user's question. |
 | BM25 keyword search | Helps retrieve passages containing important words and phrases from the question. |
 | Reciprocal rank fusion | Combines the vector and keyword rankings into one result list. |
+| Subject guard | Every word of an answer is from the knowledge base, but a page about something else is still a wrong answer, and that is what "hallucination" looks like in an extractive app. Requiring one shared subject word is a rule a reader can check, and it does not change `ANSWER_DISTANCE`. Every answerable question in `testset.json` shares a word with a chunk that answers it (checked 2026-12-03). |
 | Top five passages | Allows retrieval to consider multiple relevant candidates while keeping the returned result set manageable. |
 | Hand-checked passage preference (`HAND_CHECKED_BONUS = 0.1`) | Without it, extracted pages crowded out the passage with the answer (issue #30, e.g. "TESDA STEP"). It stays until #52 measures whether it still helps once #50 leaves out news and story passages. |
 | Extractive answering | Returns a passage from the knowledge base instead of asking a language model to generate an answer. |
