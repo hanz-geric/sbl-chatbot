@@ -626,3 +626,14 @@ def test_ask_saves_the_answer_path_beside_the_sources(client, monkeypatch):
     assert bot["path"] == "fact"
     assert bot["own_sources"] == sources
     assert bot["related_sources"] == []
+
+
+def test_a_last_table_row_without_its_closing_bar_stays_in_the_table():
+    # Found in the browser (2026-12-03): "Where to go for help" showed its last row, the Baguio PLD,
+    # below the table as plain text with bars, because the row had lost its closing "|".
+    from app import format_answer
+
+    html = str(format_answer("| Office | Contact |\n|---|---|\n| DTI | Cariño Street |\n| PLD | City Hall"))
+
+    assert "<td>PLD</td><td>City Hall</td>" in html
+    assert "|" not in html

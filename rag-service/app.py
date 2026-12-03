@@ -32,7 +32,8 @@ def table_html(block):
 def format_answer(text):
     text = str(escape(text))
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
-    text = re.sub(r"(?m)(?:^[ \t]*\|.*\|[ \t]*$\n?)+", lambda m: table_html(m.group(0)) + "\n", text)
+    # A row starts with a bar and has one more; its closing bar may be missing (2026-12-03).
+    text = re.sub(r"(?m)(?:^[ \t]*\|[^\n]*\|[^\n]*$\n?)+", lambda m: table_html(m.group(0)) + "\n", text)
     text = re.sub(r"^[ \t]*[*-][ \t]+(.*)$", r"<li>\1</li>", text, flags=re.M)
     text = re.sub(r"(?:<li>.*</li>\n?)+", lambda m: "<ul>" + m.group(0).replace("\n", "") + "</ul>", text)
     # Numbered steps: "1. Do this" lines become an ordered list.
