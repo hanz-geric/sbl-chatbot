@@ -166,6 +166,8 @@ sbl-chatbot/
 ├─ docs/
 │  ├─ design.pdf
 │  ├─ test_questions.csv
+│  ├─ test_questions_coverage.csv
+│  ├─ QUESTION_SETS.md
 │  ├─ testset.json
 │  ├─ evaluation_retrieval.md
 │  ├─ evaluation_retrieval_results.md
@@ -414,7 +416,7 @@ When the facts are valid, the build prints the count per attribute. The facts fi
 | `search.py` | Debugging utility for inspecting retrieval results. |
 | `scrape.py` | Extracts and cleans content from source pages. |
 | `crawl.py` | Crawls approved sources and writes extracted passages to `scraped_chunks.json`. |
-| `evaluate.py` | Runs the project evaluation questions. |
+| `evaluate.py` | Runs the project evaluation questions (`test_questions.csv`, `test_questions_v5.csv` and, since #89, `test_questions_coverage.csv`) through `answer_with_path()` and writes `evaluation_results.md` with each answer, kind and path. Questions with a `type` column are counted automatically: a correct decline is a success. See `docs/QUESTION_SETS.md` before adding a question. |
 | `evaluate_retrieval.py` | Compares retrieval setups (BM25 only, vector only, hybrid, hybrid without the hand-checked preference) on `docs/testset.json` and writes `docs/evaluation_retrieval_results.md`. Sentence selection is not a setup here: it changes the answer text, not the passage ranking, so it cannot move hit@1 (#54 review). |
 | `facts.py` | Loads and validates `data/facts.json` (`build_index.py`) and answers from it (`fact_answer`, used by `answer.py`): entity and attribute matching, scope choice, sentence frames. `ATTRIBUTE_WORDS` is the keyword list #55 should import. |
 | `test_answer.py` | Tests the answer function. |
