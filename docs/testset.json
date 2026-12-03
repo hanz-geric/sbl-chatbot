@@ -556,7 +556,7 @@
   "cat": "Registration",
   "type": "answer",
   "q": "Magkano ang SEC registration fee para sa corporation?",
-  "key": "Filing fee is 1/5 of 1% of authorized capital stock or subscribed capital stock, whichever is higher, not less than PHP 2,000; plus a legal research fee of 1% of the filing fee. Held as fact F019 from K184.",
+  "key": "Filing fee is 1/5 of 1% of authorized capital stock or subscribed capital stock, whichever is higher, not less than PHP 2,000; plus a legal research fee of 1% of the filing fee.",
   "sections": [
    "01.3",
    "08.3"
