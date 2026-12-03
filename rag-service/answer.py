@@ -450,6 +450,48 @@ LOCAL_OFFICES = {
 }
 
 
+# The chunk that holds what was asked (#107). The search finds the right page but can rank the
+# wrong chunk of it first: a renewal deadline answered from the new-permit requirements, "How do I
+# register with the BIR?" from "When to register", a sari-sari loan question from the sari-sari
+# checklist. When the question names an aspect and a chunk's title carries it, that chunk comes
+# first; a chunk whose title carries the aspect the question rules out goes last. A question that
+# asks several things ("register ... and renew") is not bent toward one of them: only the
+# push-back half applies. Chunks are only reordered, never removed, so this cannot turn an answer
+# into a decline.
+ASPECTS = [
+    # (asked in the question, not asked, prefer titles, push back titles)
+    (r"\brenew\w*|\bpag ?renew\w*|\bi ?renew\w*", None, r"\brenew", r"\bnew\b"),
+    (r"\bnew\b|\bfirst time\b|\bbago\b", r"\brenew", r"\bnew\b", r"\brenew"),
+    # "How do I register with the BIR?" is answered by the heading that gives the method ("Where to
+    # register": online through ORUS or at the RDO), not by the introduction or "When to register".
+    (r"\bhow (?:do|can|should|to)\b|\bpaano\b|\bpano\b", r"\bwhen\b|\bkailan\b|\bdeadline",
+     r"(?:^|> )(?:where|how) to\b", r"(?:^|> )when\b"),
+    (r"\bwhen\b|\bkailan\b|\bdeadline", None, r"(?:^|> )when\b|\bdeadline", None),
+    (r"\bloans?\b|\bpautang\b|\butang\b|\bpuhunan\b|\bfinancing\b",
+     None, r"\bloans?\b|\blending\b|\bcredit\b|\bfinanc|\brise up\b|\bpautang\b", None),
+]
+
+
+def for_aspect(question, pairs):
+    """The passages in the search's order, with chunks about the asked aspect first."""
+    asked = facts.normalize(question)
+    asks_several = bool(re.search(r"\band\b|\bpati\b|\bat saka\b", asked))
+    rank = {}
+    for index, (doc, _) in enumerate(pairs):
+        # The raw title keeps "Topic > Heading"; the normalized one matches across punctuation.
+        titles = (doc.metadata.get("title", "").lower(), facts.normalize(doc.metadata.get("title", "")))
+        score = 0
+        for wants, unless, prefer, push_back in ASPECTS:
+            if not re.search(wants, asked) or (unless and re.search(unless, asked)):
+                continue
+            if prefer and not asks_several and any(re.search(prefer, title) for title in titles):
+                score -= 1
+            elif push_back and any(re.search(push_back, title) for title in titles):
+                score += 1
+        rank[index] = score
+    return [pairs[index] for index in sorted(range(len(pairs)), key=lambda index: (rank[index], index))]
+
+
 def office_for(doc):
     """The office to name for a passage: its agency, else the office for its section.
 
@@ -764,7 +806,8 @@ def answer_with_path(question):
         return no_match_for(results[0], question), [], "no_match", ""
     # The answer is built only from passages that share the question's subject; if none does,
     # decline. Related sources (#56) are still chosen from everything the search found.
-    about = [doc for doc in results if shares_subject(search_query(question), doc)]
+    # The aspect decides only which chunk answers (#107); every check above uses the search's order.
+    about = [doc for doc, _ in for_aspect(question, with_distance) if shares_subject(search_query(question), doc)]
     # Only passages that mention every body the question names ("BDO", "BFP") may answer it.
     about = [doc for doc in about if not names_another_body(question, [doc])]
     if not about:
