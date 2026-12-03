@@ -598,6 +598,7 @@ CREATE TABLE IF NOT EXISTS conversations (
 | Flask + Jinja + SQLite | Keeps the local application simple and uses one Python-based server. |
 | Flask on `127.0.0.1` | Runs the application locally on the team member's computer. |
 | Insults declined first | "potangina mo" and "gago kaba?" were answered with press releases because no rule recognised them. An insult now gets the off-topic line even when a question is attached, so no passage is ever shown for one. Words that are only insults when aimed at someone ("stupid", "hayop", "leche") need "ka", "you" or "bot" beside them, so "leche flan" and "sorry for the stupid question" are answered. |
+| A decline shows what is held (#110) | "How do I get a barangay clearance?" was told "The information is not in the knowledge base", though the facts hold where it is issued. When a question names an entity the facts partly hold, the decline says what is missing and shows one held fact as the fact path shows it: "I don't have the steps to apply for barangay clearance. What I do have:" then `Office — barangay clearance:` and its value. The first sentence is ours, because no page can say what this knowledge base lacks; everything after it is the fact, word for word, and nothing fills the gap. The gap is named only when the question asks for it plainly, and an entity matched only through a bare agency name keeps the plain line. |
 
 ---
 

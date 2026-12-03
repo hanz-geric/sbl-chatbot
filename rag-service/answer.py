@@ -553,7 +553,61 @@ def office_from_facts(question):
     return None
 
 
+# A decline for a subject the facts partly hold (#110). "How do I get a barangay clearance?" used to
+# say "The information is not in the knowledge base", though the facts hold where it is issued.
+# The first sentence says what is missing; it is ours, because no page can say what this
+# knowledge base lacks. Everything after it is a fact, shown as the fact path shows it. It never
+# fills the gap: no "usually free", no "normally three days".
+HELD_DECLINE = "I don't have {missing} for {entity}. What I do have:\n{held}"
+# The gap is named only when the question asks for it plainly. "What age do I need to be…" matches
+# the requirements words through "need", and "I don't have the requirements" would misread it.
+PLAINLY_ASKED = {
+    "fee": r"\bhow much\b|\bmagkano\b|\bfees?\b|\bcosts?\b|\bprice\b",
+    "office": r"\bwhere\b|\bsaan\b|\bnasaan\b|\boffices?\b",
+    "how_to_apply": r"\bhow (?:do|can|to)\b|\bpaano\b|\bsteps?\b",
+    "processing_time": r"\bhow long\b.*\b(?:take|process)|\bprocessing\b|\bgaano katagal\b.*\bproseso\b",
+    "validity": r"\bvalid\b|\bvalidity\b|\bexpire",
+    "penalty": r"\bpenalt|\bsurcharge\b|\bmulta\b",
+    "requirements": r"\brequirements?\b|\bdocuments\b",
+    "eligibility": r"\bwho can\b|\beligib|\bqualif",
+}
+# An entity matched only through an agency's bare name ("TESDA" for TESDA scholarships) may not be
+# what was asked about: "What is a TESDA National Certificate…" is not about scholarships.
+BARE_AGENCY_NAMES = {"tesda", "sss", "philhealth", "pag ibig", "pagibig", "hdmf", "dost", "owwa", "fda", "cda",
+                     "bir", "sec", "dti", "dole", "dswd", "ipophl", "sb corp", "kabuhayan"}
+# The office is the most useful thing to show when something is missing: it is where to ask.
+HELD_ORDER = ["office", "fee", "requirements", "eligibility", "validity", "processing_time", "how_to_apply", "penalty"]
+
+
+def held_decline(question):
+    """'I don't have X for Y' plus one held fact about Y, or None when nothing about Y is held."""
+    asked = facts.normalize(question)
+    wanted = facts.attributes_asked(asked)
+    for entity in facts.entity_matches(asked, FACT_RECORDS):
+        names = {facts.normalize(name) for r in FACT_RECORDS if r["entity"] == entity for name in [r["entity"]] + r["aliases"]}
+        named_by = {name for name in names if re.search(r"(?<![a-z0-9])" + re.escape(name) + r"(?![a-z0-9])", asked)}
+        if named_by and named_by <= BARE_AGENCY_NAMES:
+            continue
+        held = {}
+        for attribute in HELD_ORDER:
+            record = facts.pick_fact(asked, [r for r in FACT_RECORDS if r["entity"] == entity
+                                             and r["attribute"] == attribute and r.get("covered") is not False])
+            if record is not None:
+                held[attribute] = record
+        missing = [attribute for attribute in wanted if attribute not in held]
+        if not held or not missing:
+            continue
+        shown = next(held[attribute] for attribute in HELD_ORDER if attribute in held)
+        plain = re.search(PLAINLY_ASKED.get(missing[0], r"$^"), asked)
+        gap = "the " + facts.ATTRIBUTE_NAMES[missing[0]] if plain else "that"
+        return HELD_DECLINE.format(missing=gap, entity=entity, held=facts.fill_frame(shown))
+    return None
+
+
 def no_match_for(doc, question=None):
+    held = held_decline(question) if question else None
+    if held:
+        return held
     office = office_from_facts(question) if question else None
     return f"The information is not in the knowledge base. Please ask {office or office_for(doc)}."
 
