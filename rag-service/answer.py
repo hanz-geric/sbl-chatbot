@@ -225,7 +225,9 @@ TOWNS = {"Baguio City": "baguio", "La Trinidad": "la trinidad", "Itogon": "itogo
          "Bakun": "bakun", "Mankayan": "mankayan", "Buguias": "buguias", "Atok": "atok",
          "Kabayan": "kabayan", "Bokod": "bokod", "Tublay": "tublay"}
 # A title that pairs a place with another one is about both, not about the first.
-COVERS_MORE = re.compile(r"\b(?:and|at|or) benguet\b|\b(?:and|at|or) la trinidad\b|\b(?:and|at|or) cordillera\b|\b(?:and|at|or) car\b")
+# "DOLE Baguio-Benguet Field Office" is the same thing written with a dash, which normalizes to a space.
+COVERS_MORE = re.compile(r"\b(?:and|at|or) benguet\b|\b(?:and|at|or) la trinidad\b|\b(?:and|at|or) cordillera\b|\b(?:and|at|or) car\b"
+                         r"|\bbaguio benguet\b")
 # The province names the towns inside it, but never Baguio City, which is its own LGU.
 PROVINCE = re.compile(r"\bbenguet\b")
 
@@ -235,6 +237,21 @@ def town_named(text):
     padded = " " + facts.normalize(text) + " "
     found = [name for name, word in TOWNS.items() if " " + word + " " in padded]
     return found[0] if len(found) == 1 else None
+
+
+# "Kabayan" is also the everyday Tagalog greeting ("Kabayan, magkano ang permit?"), so it counts as
+# the town only when the question places it: "in Kabayan", "sa Kabayan", "Kabayan, Benguet".
+AMBIGUOUS_TOWNS = {"Kabayan": re.compile(r"\b(?:in|sa|at|from|of|ng|taga)\s+(?:the\s+)?(?:(?:town|municipality|bayan)\s+(?:of|ng)\s+)?kabayan\b"
+                                         r"|\bkabayan benguet\b")}
+
+
+def asked_town(question):
+    """The one town the question is about, or None. "Kabayan" the greeting is not the town."""
+    town = town_named(question)
+    placed = AMBIGUOUS_TOWNS.get(town)
+    if placed and not placed.search(facts.normalize(question)):
+        return None
+    return town
 
 
 def place_of(doc):
@@ -248,7 +265,7 @@ def place_of(doc):
 def for_place(question, pairs):
     """The passages whose town the question allows (#60's scope rule, for the passages)."""
     asked = facts.normalize(question)
-    town = town_named(asked)
+    town = asked_town(asked)
     province = PROVINCE.search(asked) and town is None
     if town is None and not province:
         return pairs
@@ -261,6 +278,52 @@ def for_place(question, pairs):
             # "a Benguet town" allows any of them, but Baguio City is not one.
             kept.append((doc, distance))
     return kept
+
+
+# A town with no page of its own in the index (#87). Nine of the fourteen LGUs are like this. Its
+# question is answered by its municipal hall, not by another town's page (#84) or by whatever
+# scores next. The pointer is the one facts.json already holds for "municipal business permit",
+# so the office is data and not code.
+NO_PAGE_REPLY = "The information for {town} is not in the knowledge base. Please ask {office}."
+MUNICIPAL_OFFICE_FACT = ("municipal business permit", "office")
+THE_TOWN = "the town where the business is located"
+# What a town itself administers: only its own page answers these, and the generic permit
+# overview ("each LGU has its own revenue code") is not an answer to them. A question about the
+# BIR, DOLE, DTI, SSS or a wage order is not on this list: those pages cover the whole region.
+TOWN_SUBJECT = re.compile(
+    r"\bpermits?\b|\bmayor'?s\b|\bbusiness tax\b|\bbusiness licen[sc]es?\b|\bsanitary\b|\bhealth certificate\b"
+    r"|\bbarangay (?:business )?clearance\b|\blocational clearance\b|\bzoning\b|\bbplo\b|\bpublic market\b"
+    r"|\bmunicipal (?:hall|office)\b|\btown hall\b|\bmunisipyo\b", re.IGNORECASE)
+
+
+def municipal_office(town):
+    """Where to ask in this town, from the uncovered municipal-permit office fact."""
+    for record in FACT_RECORDS:
+        if (record["entity"], record["attribute"]) == MUNICIPAL_OFFICE_FACT and record.get("covered") is False:
+            return record["value"].replace(THE_TOWN, town)
+    return f"the municipal hall of {town}"
+
+
+def no_page_reply(question, found):
+    """The decline for a town the index holds no page for, or None.
+
+    It applies when the question names one town the index has no page for, and the question is
+    about that town's own subject: either the best passage the search found belongs to a
+    different town (which for_place() then removes, so the knowledge base would have answered
+    with another town's rules), or the question asks about something a town administers
+    (TOWN_SUBJECT), where the generic overview that usually ranks first is no answer. Anything
+    else, such as a BIR office or a wage order, is region-wide and is answered as before.
+    `found` is the search result before for_place() filtered it.
+    """
+    town = asked_town(question)
+    if town is None:
+        return None
+    best = place_of(found[0][0]) if found else None
+    if best is None and not TOWN_SUBJECT.search(question):
+        return None
+    if any(place_of(doc) == town for doc in all_docs):
+        return None
+    return NO_PAGE_REPLY.format(town=town, office=municipal_office(town))
 
 
 def office_for(doc):
@@ -445,7 +508,8 @@ def answer_with_path(question):
     if is_vague_follow_up(question):
         return no_match_for(None), [], "no_match", ""
 
-    with_distance = for_place(question, search_with_distance(question))
+    found = search_with_distance(question)
+    with_distance = for_place(question, found)
     results = [doc for doc, _ in with_distance]
     best = with_distance[0][1] if with_distance else None
 
@@ -459,6 +523,9 @@ def answer_with_path(question):
         if fact_result[2] == "no_match":
             return text, [], "no_match", ""
         return text, fact_result[1], "answer", "fact"
+    no_page = no_page_reply(question, found)
+    if no_page:
+        return no_page, [], "no_match", ""
     if not results:
         return no_match_for(None), [], "no_match", ""
     if results[0].metadata.get("section", "").startswith("08.3"):

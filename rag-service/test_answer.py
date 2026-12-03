@@ -804,3 +804,219 @@ def test_a_question_naming_no_place_keeps_every_passage():
               "Business permit in Itogon, Benguet > New permit requirements"]
 
     assert kept("How do I get a business permit?", titles) == titles
+
+
+# No page for the town asked about (#87). Nine of the fourteen LGUs have no town page in the index.
+# These tests fabricate titles like the for_place tests above; the index is whatever all_docs holds.
+UNCOVERED_TOWNS = ["Sablan", "Kapangan", "Kibungan", "Bakun", "Mankayan", "Buguias", "Atok", "Kabayan", "Tublay"]
+BAGUIO_PAGE = "Documentary requirements for a new business permit in Baguio City (Mayor's Permit)"
+ITOGON_PAGE = "Business permit in Itogon, Benguet > New permit requirements and steps"
+BOKOD_PAGE = "Business permit in Bokod, Benguet > Requirements and steps"
+BIR_PAGE = "Contact directory > BIR offices in Baguio City and Benguet"
+WAGE_PAGE = "Hiring employees > Minimum wage in Baguio City and Benguet (Cordillera, CAR)"
+
+
+def index_with(monkeypatch, *titles, results=()):
+    """An index holding these page titles, and a search that returns `results` (titles) in order."""
+    docs = {title: passage("K%03d" % number, title, "Text of " + title + ". The fee is PHP 500.", section="02.3")
+            for number, title in enumerate(dict.fromkeys(list(titles) + list(results)))}
+    monkeypatch.setattr(answer_module, "all_docs", list(docs.values()))
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(docs[title], 0.5) for title in results])
+    return docs
+
+
+def reply(question):
+    return answer_module.answer_with_path(question)
+
+
+@pytest.mark.parametrize("town", UNCOVERED_TOWNS)
+def test_a_town_with_no_page_declines_and_names_its_municipal_hall(monkeypatch, town):
+    index_with(monkeypatch, BAGUIO_PAGE, ITOGON_PAGE, BOKOD_PAGE, results=[BAGUIO_PAGE, ITOGON_PAGE])
+
+    text, sources, kind, path = reply(f"What are the requirements for a business permit in {town}?")
+
+    assert (kind, path, sources) == ("no_match", "", [])
+    assert text == f"The information for {town} is not in the knowledge base. Please ask the municipal hall of {town}."
+
+
+def test_the_decline_reads_its_office_from_the_facts_not_the_code(monkeypatch):
+    index_with(monkeypatch, BAGUIO_PAGE, results=[BAGUIO_PAGE])
+    record = {"id": "F900", "entity": "municipal business permit", "aliases": [], "attribute": "office", "covered": False,
+              "value": "the Business Permits Office of the town where the business is located", "scope": "Benguet",
+              "source_id": "K001", "checked": "2026-12-03"}
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [record])
+
+    text, _, kind, _ = reply("Where do I get a business permit in Sablan?")
+
+    assert kind == "no_match"
+    assert text.endswith("Please ask the Business Permits Office of Sablan.")
+
+
+def test_without_that_fact_the_decline_still_names_the_municipal_hall(monkeypatch):
+    index_with(monkeypatch, BAGUIO_PAGE, results=[BAGUIO_PAGE])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [])
+
+    text, _, _, _ = reply("Where do I get a business permit in Atok?")
+
+    assert text.endswith("Please ask the municipal hall of Atok.")
+
+
+@pytest.mark.parametrize("town, page", [("Itogon", ITOGON_PAGE), ("Bokod", BOKOD_PAGE), ("Baguio City", BAGUIO_PAGE)])
+def test_a_town_with_its_own_page_is_still_answered_from_it(monkeypatch, town, page):
+    index_with(monkeypatch, BAGUIO_PAGE, ITOGON_PAGE, BOKOD_PAGE, results=[page])
+
+    text, sources, kind, path = reply(f"What are the requirements for a business permit in {town}?")
+
+    assert (kind, path) == ("answer", "passages")
+    assert sources[0]["title"] == page
+
+
+def test_a_towns_own_page_is_not_replaced_by_a_decline_when_a_sibling_ranks_first(monkeypatch):
+    # Bokod has a page. A sibling outranking it is a ranking matter (#90), not a missing town.
+    index_with(monkeypatch, ITOGON_PAGE, BOKOD_PAGE, results=[ITOGON_PAGE, BOKOD_PAGE])
+
+    _, sources, kind, _ = reply("What are the requirements for a business permit in Bokod?")
+
+    assert kind == "answer"
+    assert [source["title"] for source in sources] == [BOKOD_PAGE]
+
+
+@pytest.mark.parametrize("question, page", [("Where is the BIR office in Mankayan?", BIR_PAGE),
+                                            ("What is the minimum wage in Kapangan?", WAGE_PAGE)])
+def test_a_region_wide_page_still_answers_a_town_with_no_page(monkeypatch, question, page):
+    index_with(monkeypatch, BAGUIO_PAGE, ITOGON_PAGE, results=[page, BAGUIO_PAGE])
+
+    text, sources, kind, path = reply(question)
+
+    assert (kind, path) == ("answer", "passages")
+    assert sources[0]["title"] == page
+    assert "not in the knowledge base" not in text
+
+
+def test_a_question_the_town_pages_do_not_answer_is_not_turned_into_a_decline(monkeypatch):
+    # The best passage tied to no town at all: nothing town-specific was dropped.
+    national = "Name reservation and registration with DTI (BNRS)"
+    index_with(monkeypatch, BAGUIO_PAGE, results=[national, BAGUIO_PAGE])
+
+    _, sources, kind, path = reply("How do I register a business name in Sablan?")
+
+    assert (kind, path) == ("answer", "passages")
+    assert sources[0]["title"] == national
+
+
+def test_a_question_naming_no_place_is_unchanged(monkeypatch):
+    index_with(monkeypatch, BAGUIO_PAGE, ITOGON_PAGE, results=[BAGUIO_PAGE, ITOGON_PAGE])
+
+    _, sources, kind, path = reply("What are the requirements for a business permit?")
+
+    assert (kind, path) == ("answer", "passages")
+    assert sources[0]["title"] == BAGUIO_PAGE
+
+
+def test_a_question_naming_two_towns_is_unchanged(monkeypatch):
+    index_with(monkeypatch, BAGUIO_PAGE, results=[BAGUIO_PAGE])
+
+    _, _, kind, _ = reply("Is the business permit the same in Sablan and Mankayan?")
+
+    assert kind == "answer"
+
+
+def test_a_fact_that_answers_comes_before_the_decline(monkeypatch):
+    index_with(monkeypatch, BAGUIO_PAGE, results=[BAGUIO_PAGE])
+    source = {"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": "", "checked": "2026-11-29"}
+    monkeypatch.setattr(answer_module.facts, "fact_answer",
+                        lambda *args, **kwargs: ("Fee for DTI business name registration: PHP 500.", [source], "answer"))
+
+    text, _, kind, path = reply("How much is DTI business name registration in Sablan?")
+
+    assert (kind, path) == ("answer", "fact")
+    assert text.startswith("Fee for DTI")
+
+
+def test_a_baguio_benguet_field_office_page_is_regional_so_it_is_kept_for_any_town():
+    # "Baguio-Benguet" in a title names the region, not Baguio City alone (the dash hid "Benguet").
+    titles = ["Contact directory > DOLE Baguio–Benguet Field Office",
+              "Most frequently asked questions at DTI (reported by DTI Baguio–Benguet, Nov 12, 2026)"]
+
+    assert kept("Where is the DOLE office in Kapangan?", titles) == titles
+
+
+# A real Sablan question lands on the generic permit overview, tied to no town, so a best passage
+# from another town is not the only sign that the question is about the town's own subject.
+OVERVIEW = "01.5 Local Business Permits (overview only)"
+OTHER_TOWNS = "02.7 Business permits in other Benguet towns (La Trinidad, Itogon, Tuba, Bokod)"
+
+
+@pytest.mark.parametrize("question", [
+    "What are the requirements for a business permit in Sablan?",
+    "How much is the Mayor's Permit fee in Sablan?",
+    "How much is the business tax in Sablan?",
+    "Where is the sanitary permit office in Sablan?",
+    "How do I get a barangay clearance in Sablan?",
+    "What do I need to renew my permit in Sablan?",
+    "Magkano ang permit sa Sablan?",
+])
+def test_a_question_about_what_the_town_administers_declines_even_when_the_best_page_is_generic(monkeypatch, question):
+    index_with(monkeypatch, BAGUIO_PAGE, ITOGON_PAGE, results=[OVERVIEW, OTHER_TOWNS])
+
+    text, sources, kind, path = reply(question)
+
+    assert (kind, path, sources) == ("no_match", "", [])
+    assert text == "The information for Sablan is not in the knowledge base. Please ask the municipal hall of Sablan."
+
+
+@pytest.mark.parametrize("question", [
+    "Where is the BIR office in Sablan?",
+    "What is the minimum wage in Sablan?",
+    "Where is the DOLE office in Sablan?",
+    "How do I register a business name with DTI in Sablan?",
+    "How do I register with SSS in Sablan?",
+])
+def test_a_question_about_a_national_or_regional_body_is_not_declined_for_the_town(monkeypatch, question):
+    index_with(monkeypatch, BAGUIO_PAGE, ITOGON_PAGE, results=[OVERVIEW, BIR_PAGE])
+
+    _, _, kind, path = reply(question)
+
+    assert (kind, path) == ("answer", "passages")
+
+
+def test_a_town_with_a_page_is_not_declined_for_a_permit_question_even_when_the_best_page_is_generic(monkeypatch):
+    index_with(monkeypatch, BAGUIO_PAGE, ITOGON_PAGE, results=[OVERVIEW, ITOGON_PAGE])
+
+    _, _, kind, _ = reply("What are the requirements for a business permit in Itogon?")
+
+    assert kind == "answer"
+
+
+@pytest.mark.parametrize("question", [
+    "Kabayan, magkano ang business permit?",
+    "Hi kabayan, what are the requirements for a business permit?",
+])
+def test_kabayan_the_greeting_is_not_the_town(monkeypatch, question):
+    index_with(monkeypatch, BAGUIO_PAGE, ITOGON_PAGE, results=[OVERVIEW, OTHER_TOWNS])
+
+    _, _, kind, _ = reply(question)
+
+    assert kind == "answer"
+
+
+@pytest.mark.parametrize("question", [
+    "What are the requirements for a business permit in Kabayan?",
+    "Magkano ang business permit sa Kabayan, Benguet?",
+    "business permit in the municipality of Kabayan",
+])
+def test_kabayan_the_town_is_declined_when_the_question_places_it(monkeypatch, question):
+    index_with(monkeypatch, BAGUIO_PAGE, ITOGON_PAGE, results=[OVERVIEW, OTHER_TOWNS])
+
+    text, _, kind, _ = reply(question)
+
+    assert kind == "no_match"
+    assert "Kabayan" in text
+
+
+def test_the_kabayan_greeting_does_not_filter_passages_either():
+    titles = ["Documentary requirements for a new business permit in Baguio City",
+              "Business permit in Itogon, Benguet > New permit requirements"]
+
+    assert kept("Kabayan, how do I get a business permit?", titles) == titles
+    assert kept("How do I get a business permit in Kabayan?", titles) == []
