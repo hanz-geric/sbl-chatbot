@@ -37,3 +37,8 @@ def test_hit_at_counts_a_subsection_of_an_expected_section():
 
     assert evaluate_retrieval.hit_at(found, ["03.5"], 1)
     assert not evaluate_retrieval.hit_at(found[1:], ["01.1"], 1)
+
+def test_is_decline_only_counts_decline_and_off_topic():
+    assert evaluate_retrieval.is_decline({"type": "decline"})
+    assert evaluate_retrieval.is_decline({"type": "off_topic"})
+    assert not evaluate_retrieval.is_decline({"type": "answer"})

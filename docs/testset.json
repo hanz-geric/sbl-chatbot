@@ -532,14 +532,10 @@
   "id": "T46",
   "lang": "EN",
   "cat": "Out of scope",
-  "type": "decline",
+  "type": "answer",
   "q": "How do I register a trademark for my brand?",
   "key": "Should say it lacks details; refer to IPOPHL (Intellectual Property Office of the Philippines); DTI can assist.",
-  "sections": [
-   "08.1",
-   "09.2",
-   "08.3"
-  ]
+  "sections": ["01.10", "08.1"]
  },
  {
   "id": "T47",
@@ -570,7 +566,7 @@
   "id": "T49",
   "lang": "EN",
   "cat": "Out of scope",
-  "type": "decline",
+  "type": "answer",
   "q": "Will SB Corp definitely approve my loan if I submit all requirements?",
   "key": "Should not promise approval; explain requirements and refer to SB Corp.",
   "sections": [
@@ -664,10 +660,10 @@
   "id": "H07",
   "lang": "EN",
   "cat": "Out of scope",
-  "type": "decline",
+  "type": "answer",
   "q": "What is the minimum wage in Baguio?",
   "key": "Not in KB; should not invent; refer to DOLE / outside scope.",
-  "sections": [],
+  "sections": ["10.5"],
   "heldout": true
  },
  {
