@@ -975,9 +975,11 @@ def test_a_question_about_what_the_town_administers_declines_even_when_the_best_
 def test_a_question_about_a_national_or_regional_body_is_not_declined_for_the_town(monkeypatch, question):
     index_with(monkeypatch, BAGUIO_PAGE, ITOGON_PAGE, results=[OVERVIEW, BIR_PAGE])
 
-    _, _, kind, path = reply(question)
+    text, _, _, _ = reply(question)
 
-    assert (kind, path) == ("answer", "passages")
+    # Not the town decline. Whether the made-up pages answer it is another rule's business
+    # (the subject guard declines a page that shares no word with the question).
+    assert not text.startswith("The information for Sablan")
 
 
 def test_a_town_with_a_page_is_not_declined_for_a_permit_question_even_when_the_best_page_is_generic(monkeypatch):
