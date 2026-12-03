@@ -485,9 +485,9 @@ Very short context-dependent follow-ups such as "how long," "when," "tell me," "
 
 ### Source format
 
-Sources are stored as a JSON list in `messages.sources`.
+Sources are stored in `messages.sources` as `{"path": ..., "items": [...]}` since #61, so the answer card can say which path answered without a new column. `path` is the value `answer_with_path()` already returns for #57 — `"penalty_fact"`, `"fact"` or `"passages"` — and `items` is the source list. A row written before #61 holds a plain list; `get_messages()` accepts both shapes and gives the template `path` (`""` for an older row), `own_sources` and `related_sources`, so the template shapes no data.
 
-Each source object has this structure:
+Each source object in `items` has this structure:
 
 ```json
 {
@@ -495,16 +495,17 @@ Each source object has this structure:
     "status": "VERIFIED",
     "url": "https://...",
     "checked": "2026-11-24",
-    "related": true,
-    "path": "knowledge_base"
+    "related": true
 }
 ```
 
 - `title`, `status`, and `url` describe the source passage.
 - `checked` is present when the passage or fact has a date, always as `YYYY-MM-DD`.
 - `related` is present and `true` only for a passage the answer did not use (#56).
-- `path` identifies the origin of the answer. It is `"facts"` for answers from `facts.json` and `"knowledge_base"` for answers from retrieved passages. The same path is added to each source saved for that answer.
-- Older saved messages may not have `path`; the chat template still displays their source information without an origin label.
+
+### Answer card
+
+A bot reply with sources renders as an **answer card** (#61): a label saying which path answered ("From the facts" for `fact` and `penalty_fact`, "From the knowledge base" for `passages`), the answer text, a **From:** line naming the first of `own_sources` with its checked date and a link when it has one, the remaining `own_sources` under **Other sources:**, and the collapsed **Related official pages** from #56. A reply with no sources — off-topic or no-match — stays a plain bubble with no card. An older row has no `path`, so its card shows no label. The card's class is `answer-card`, not `card`, which is the chat panel's own class.
 
 Sources must come from knowledge-base document metadata. Do not create sources from generated or invented content.
 
@@ -543,7 +544,7 @@ CREATE TABLE IF NOT EXISTS conversations (
 )
 ```
 
-- `sources` stores a JSON list of source objects or `NULL`. The answer origin (`path`: `"facts"` or `"knowledge_base"`) is stored inside each source object; no additional database column is required. Older source objects without `path` remain supported.
+- `sources` stores `{"path": ..., "items": [...]}` as JSON, or `NULL` for a reply with no sources. The answer path lives in that object rather than in a new column (#61); a row written before #61 holds a plain list and still renders.
 - `messages.session_id` holds the conversation id.
 - The `conversations` row identifies the browser owner and stores the 40-character title from the first question.
 - Chat history is separated by conversation, and delete operations require both conversation id and owner.
