@@ -15,6 +15,7 @@ Round 5, follows #92 · PR #<pr> · 2026-12-03
 - **`templates/index.html`:** styles for lists and tables.
 - **Tests:** new `test_assistant_voice.py` (27 cases); one assertion in `test_app.py` updated, since the reply now starts with the opening line.
 - **`SYSTEM_CONTEXT.md`:** §2 request flow (new step 11) and the decisions table.
+- **Second commit, `facts.py`:** Tagalog question words in `ATTRIBUTE_WORDS`: "saan", "nasaan", "opisina", "tanggapan" (office); "sino ang puwede…" (eligibility); "gaano katagal … proseso", "ilang araw" (processing time). Before, "Saan ang opisina ng TESDA sa La Trinidad?" asked for no attribute and got the fee line and the office line together. Four tests in `test_tagalog_questions.py`. Over the 97 questions in the three sets, the fact path changes for exactly one, H05 (Tagalog), which now gives only the office, as its key expects. Noted as left for later in `docs/facts_growth_2026-12-03.md`.
 
 ## Values and decisions
 - **No model rewords anything.** A chatbot that rephrases with a language model is how answers start to be made up, which #92 rules out. The only words that are ours are the opening line, chosen from a fixed list by what the question asks (the fee, the office, the steps…). Every fact is still copied from the data.

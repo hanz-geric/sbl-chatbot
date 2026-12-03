@@ -57,10 +57,10 @@ def count_by_attribute(records):
 ATTRIBUTE_WORDS = {
     "fee": r"\bhow much\b|\bfees?\b|\bcosts?\b|\bprice\b|\bcharges?\b|\brates?\b|\bamount\b|\bmagkano\b",
     "requirements": r"\brequirements?\b|\bdocuments?\b|\bneed(?:ed|s)?\b|\bbring\b|\bsubmit\b|\bpapers\b|\brequired\b",
-    "office": r"\bwhere\b|\boffices?\b|\blocated\b|\blocation\b|\baddress\b",
-    "eligibility": r"\bwho can\b|\beligib\w*|\bqualif\w*",
+    "office": r"\bwhere\b|\boffices?\b|\blocated\b|\blocation\b|\baddress\b|\bsaan\b|\bnasaan\b|\bopisina\b|\btanggapan\b",
+    "eligibility": r"\bwho can\b|\beligib\w*|\bqualif\w*|\bsino ang (?:pwede|puwede|maaari)\w*",
     "validity": r"\bvalid\b|\bvalidity\b|\bexpire\w*",
-    "processing_time": r"\bprocessing\b|\bhow long\b.*\b(?:take|process|wait)\b|\bhow many days\b|\bturnaround\b",
+    "processing_time": r"\bprocessing\b|\bhow long\b.*\b(?:take|process|wait)\b|\bhow many days\b|\bturnaround\b|\bgaano katagal\b.*\b(?:proseso|process|makuha|maproseso)\b|\bilang araw\b",
     "penalty": r"\bpenalt\w*|\bsurcharge\b|\bfines?\b|\blate\b",
     "how_to_apply": r"\bhow (?:do|can|should|to)\b.*\b(?:apply|register|get|start|file|enroll|avail)\b|\bhow to\b|\bapply\b|\bsteps?\b|\bprocedure\b",
 }
