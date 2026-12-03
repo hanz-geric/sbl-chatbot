@@ -81,11 +81,9 @@ def report(rows):
 def main():
     from answer import answer_with_path
     import app
-    import assistant_voice
 
     def ask(question):
-        text, sources, kind, path = answer_with_path(question)
-        return assistant_voice.speak(question, text, sources, kind, path), sources, kind, path
+        return answer_with_path(question)
 
     rows = run(ask, lambda text: str(app.format_answer(text)))
     REPORT.write_text(report(rows), encoding="utf-8")

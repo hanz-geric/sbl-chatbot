@@ -54,9 +54,9 @@ def test_ask_saves_answer_with_sources_and_seconds(client, monkeypatch):
 
     assert response.mimetype == "text/plain"
     reply = response.get_data(as_text=True)
-    # The answer is shown in the assistant's voice (assistant_voice.py), with the answer itself
-    # kept word for word, and what is saved is exactly what was shown.
-    assert reply.endswith("\nDTI registration information.")
+    # The reader gets the answer exactly as answer.py gives it, with no wording of ours
+    # around it, and what is saved is exactly what was shown.
+    assert reply == "DTI registration information."
 
     [bot] = bot_messages()
     assert bot["content"] == reply

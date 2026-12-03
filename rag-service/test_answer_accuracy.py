@@ -2,7 +2,6 @@
 import pytest
 
 import facts
-from assistant_voice import speak
 from test_answer import answer_module, found, no_fact_answers, passage, real_fact_answer  # noqa: F401
 
 INSURANCE = passage("S00600", "Mitigating Credit Risk: The Crucial Role of Insurance in the Agri-Lending",
@@ -110,28 +109,6 @@ def test_a_named_body_only_on_the_not_covered_page_gets_the_not_covered_reply(fo
     _, _, kind, _ = answer_module.answer_with_path("What is the interest rate of a BDO business loan?")
 
     assert kind == "no_match"
-
-
-# 5. The opening line says only what the question clearly asks, and names a readable subject.
-SOURCES = [{"title": "17.2 Contact directory > Baguio City Hall offices for businesses", "status": "", "url": ""}]
-
-
-@pytest.mark.parametrize("question, opening", [
-    ("Kailangan ko pa bang magbayad ng 500 pesos sa BIR?", "Narito ang nakita ko"),
-    ("Gaano katagal valid ang DTI business name?", "Narito kung gaano katagal ito valid"),
-    ("What do I need for a permit?", "Here's what you need"),
-])
-def test_the_opening_line_is_only_specific_when_the_question_is(question, opening):
-    assert speak(question, "Title\nBody.", SOURCES, "answer", "passages").startswith("**" + opening)
-
-
-@pytest.mark.parametrize("title", ["Php 505.00", "2024", "UPDATED as of 23Jun2026_ANYO (Trifold Brochure (EU))",
-                                   "08.2 Common questions across topics"])
-def test_an_unreadable_page_title_is_left_out_of_the_opening_line(title):
-    text = speak("Tell me about it", title + "\nBody.", [{"title": title, "status": "", "url": ""}],
-                 "answer", "passages")
-
-    assert text.startswith("**Here's what I found:**\n")
 
 
 def test_a_page_naming_the_body_in_full_still_answers(found):

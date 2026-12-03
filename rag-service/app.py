@@ -9,7 +9,6 @@ from flask import Flask, Response, jsonify, render_template, request, session
 from markupsafe import Markup, escape
 
 from answer import answer_with_path, find_source
-import assistant_voice
 import guide
 
 BASE = Path(__file__).parent
@@ -256,8 +255,6 @@ def ask():
     save_message(chat_id, "user", question)
     start = time.time()
     text, sources, kind, path = answer_with_path(question)
-    # The answer in the assistant's own voice: a fixed opening and closing line around it.
-    text = assistant_voice.speak(question, text, sources, kind, path)
     seconds = round(time.time() - start, 2)
     # Sources are shown only under a real answer, never under a fixed reply.
     saved_sources = json.dumps({"path": path, "items": sources}) if kind == "answer" and sources else None
