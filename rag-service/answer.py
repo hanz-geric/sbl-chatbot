@@ -272,7 +272,20 @@ PERSONAL_ERRANDS = re.compile(
     r"|^(?!.*\b(?:self-?employed|business|negosyo|employer|employees|workers|staff)\b)"
     r".*(?:\bas an? (?:employee|member)\b|\bfor my (?:mom|mother|dad|father|lola|lolo|wife|husband|child|son|daughter|family|nanay|tatay)\b"
     r"|\bmy (?:sss|philhealth|pag-?ibig) (?:contributions?|card|number|benefits?|loan|account)\b)"
-    r"|\brecommend (?:a |me a |me |some )?(?:book|movie|song|show|series|game|anime)",
+    r"|\brecommend (?:a |me a |me |some )?(?:book|movie|song|show|series|game|anime)"
+    # A shop or business near the person asking is a place to go, not a business question (found in
+    # the browser: "what is the nearest business near me, I live in baguio" was given the steps to
+    # start a business). An agency's office or branch is still answered, from the office facts, and
+    # so is a question about starting, selling or a permit ("can I open a store near my house").
+    r"|^(?!.*\b(?:start|starting|open|opening|permits?|regist(?:er|ration)|requirements?|negosyo|sell|selling"
+    r"|suppliers?|wholesale|offices?|cent(?:er|re)s?|hall|munisipyo|branch(?:es)?|dti|bir|sss|philhealth"
+    r"|pag-?ibig|dole|tesda|sec|cda|dbp|landbank|bfp|fda|dost|pld|bmbe)\b)"
+    r".*(?:\b(?:nearest|closest|pinakamalapit na)\s+(?:\w+\s+)?"
+    r"(?:business(?:es)?|stores?|shops?|malls?|markets?|supermarkets?|grocer(?:y|ies)|pharmac(?:y|ies)|banks?"
+    r"|atms?|gas stations?|tindahan|palengke)\b"
+    r"|\b(?:business(?:es)?|stores?|shops?|malls?|markets?|supermarkets?|grocer(?:y|ies)|pharmac(?:y|ies)|banks?"
+    r"|atms?|gas stations?|tindahan|palengke)\s+(?:\w+\s+)?(?:near me|near my|nearby|around here"
+    r"|malapit sa (?:akin|amin|bahay)))",
     re.IGNORECASE,
 )
 
