@@ -112,3 +112,11 @@ and looking at it.
   written from the entity's name outward, not from how people ask.
 - **Scope only reaches as far as the titles.** `for_place()` reads a passage's town from its
   title. A page whose body is about one LGU but whose title names none is still neutral.
+
+## Afterword: the voice that came back
+
+Later the same day, #100 added `assistant_voice.speak()`, which put a fixed opening line around every answer — "Here's the fee — DTI business name registration:" — replacing, on the fact path, the data-only label described above. It could not invent a value: the openings were a fixed list chosen by keyword, and the answer beneath was untouched.
+
+It was removed again, because it was our wording in the reader's answer, which is the thing this document records a decision to stop doing. Nothing else from #100 was reverted.
+
+Worth keeping in mind for whoever proposes it next: the argument for it is a good one, and the answers do read better with it. The reason it loses is not that it is wrong but that the project is held to a stricter rule than it needs to be — "pure RAG only". Decide that rule first, then the voice follows from it.
