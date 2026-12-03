@@ -17,7 +17,11 @@ changed since. **Treat `#83`'s figures as a record of an earlier system, not as 
 
 ## The nine failures, by kind
 
-### Compound questions answered in part — 5 of 9
+### Right answer not reached — 5 of 9
+
+> **Corrected.** This group was first written up as "compound questions answered in part".
+> Opening the five showed that only T24 is compound; the rest are three different problems.
+> `docs/failure-diagnosis-2026-12-03.md` has the diagnosis, and the hypothesis it refuted.
 
 | ID | Question | What came back |
 |---|---|---|
@@ -27,10 +31,10 @@ changed since. **Treat `#83`'s figures as a record of an earlier system, not as 
 | T34 | "May sari-sari store ako, may loan ba para sa akin?" | Misses the RISE UP Tindahan terms. |
 | B18 | "How do I register with the BIR?" | Answers *when* to register rather than how; misses ORUS. |
 
-This is the largest group and has been the largest group every time the app has been measured.
-A question with two parts gets one of them, because the answer is built from the passages that
-best match the whole question rather than from one passage per part. That is what `#54` exists
-to improve, and no rule added since has touched it.
+Only T24 is genuinely compound: a fact match ends the answer path, so the "what is" half is
+never attempted. T03's key asks for more than the question does. T18, T34 and B18 retrieve the
+right subject but answer from the wrong chunk of it -- chunk selection, which `#54`'s sentence
+selection does not reach.
 
 ### A retrieval miss — 1 of 9
 
