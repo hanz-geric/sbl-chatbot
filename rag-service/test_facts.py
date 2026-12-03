@@ -345,3 +345,90 @@ def test_a_tagalog_content_question_still_answers_from_facts():
     assert ask("Magkano ba ang DTI business name registration?", [fact()])[0].startswith("Fee — DTI")
     assert ask("Saan ba ang business permit office?", [fact(**PERMIT, attribute="office",
                                                            value="Baguio City Hall")])[0].startswith("Office —")
+
+
+# Aliases written from how people ask (#88). These run against the real facts.json: an alias is
+# data, and only the real file can show that one entity's alias does not capture another's.
+import pytest  # noqa: E402
+
+REAL_RECORDS = facts.load_facts()
+
+
+def entities_in(question):
+    return facts.entity_matches(facts.normalize(question), REAL_RECORDS)
+
+
+@pytest.mark.parametrize("question, entity", [
+    # The cases that started #86: the SEC fee was unreachable from the ordinary name.
+    ("How much is SEC registration?", "SEC stock corporation"),
+    ("Magkano ang rehistro sa SEC?", "SEC stock corporation"),
+    # Plurals: matching is whole-word, so "permits" never matched "permit".
+    ("What are the requirements for business permits in Baguio?", "Mayor's Permit"),
+    ("Who can get help from Negosyo Centers?", "Negosyo Center help"),
+    ("How long are health certificates valid in Baguio?", "health certificate for food handlers"),
+    ("Are senior citizens given a discount?", "senior citizen discount"),
+    ("How much are barangay clearances?", "barangay clearance"),
+    ("Which TESDA scholarships pay a training allowance?", "TESDA scholarships"),
+    # The agency-plus-thing and short forms people type.
+    ("How do I apply for a loan from SB Corp?", "SB Corp RISE UP loans"),
+    ("Where is the Permits and Licensing Division?", "Mayor's Permit"),
+    ("How do I use eBPLS to apply?", "Mayor's Permit"),
+    ("What are the requirements for a permit in La Trinidad?", "La Trinidad business permit"),
+    ("Where is the La Trinidad BPLO?", "La Trinidad business permit"),
+    ("Who can apply for the DOLE Integrated Livelihood Program?", "DOLE DILP"),
+    ("What documents do I need for Form 1901?", "BIR registration"),
+    ("How much is a bgy clearance?", "barangay clearance"),
+    ("How do I register my business name?", "DTI business name registration"),
+    ("How much is DTI business registration?", "DTI business name registration"),
+    ("How do I register with Phil Health as an employer?", "PhilHealth employer registration"),
+    ("What is the minimum daily wage in Baguio?", "CAR minimum wage"),
+    ("How much is the health cert in Baguio?", "health certificate for food handlers"),
+    # Tagalog and Taglish.
+    ("Paano mag-apply ng loan sa SB Corp?", "SB Corp RISE UP loans"),
+    ("Magkano ang business permit sa La Trinidad?", "La Trinidad business permit"),
+    ("Paano sumali sa kabuhayan program ng DSWD?", "DSWD Sustainable Livelihood Program"),
+    ("Sino ang pwede sa kabuhayan ng DSWD?", "DSWD Sustainable Livelihood Program"),
+    ("Paano mag-apply sa SETUP ng DOST?", "DOST SETUP"),
+    ("Saan ang opisina ng OPC sa SEC?", "SEC One Person Corporation"),
+])
+def test_the_way_people_ask_reaches_the_entity(question, entity):
+    assert entities_in(question) == [entity]
+
+
+def test_kabuhayan_on_its_own_still_means_the_dole_program():
+    # DSWD's "kabuhayan" phrasings are longer, so they win only when DSWD is named.
+    assert entities_in("Magkano ang maximum na tulong ng DOLE Kabuhayan?") == ["DOLE DILP"]
+    assert entities_in("What is the Kabuhayan Program?") == ["DOLE DILP"]
+
+
+@pytest.mark.parametrize("question", [
+    # With no attribute word the facts answer with fee, office and requirements, so these would
+    # replace a good passage answer with noise. They stay with the passages on purpose.
+    "Which agency registers cooperatives?",                       # T08
+    "When should a new business register with the BIR?",          # T09
+    "Where can I register with the BIR online?",                  # T13
+    # The only SB Corp fee fact is the 3% processing fee, not the loan ceiling or interest.
+    "How much can a microenterprise borrow from SB Corp's RISE UP Micro Multi-Purpose Loan, and at what interest?",  # T32
+])
+def test_phrasings_the_facts_would_answer_badly_stay_with_the_passages(question):
+    assert entities_in(question) == []
+
+
+def test_no_alias_belongs_to_two_entities():
+    owner = {}
+    clashes = []
+    for record in REAL_RECORDS:
+        for name in [record["entity"]] + record["aliases"]:
+            key = facts.normalize(name)
+            if owner.setdefault(key, record["entity"]) != record["entity"]:
+                clashes.append((name, owner[key], record["entity"]))
+
+    assert clashes == []
+
+
+def test_every_record_of_an_entity_has_the_same_aliases():
+    aliases = {}
+    for record in REAL_RECORDS:
+        aliases.setdefault(record["entity"], set()).add(tuple(record["aliases"]))
+
+    assert [entity for entity, lists in aliases.items() if len(lists) > 1] == []
