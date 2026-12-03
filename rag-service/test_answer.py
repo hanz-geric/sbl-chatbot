@@ -465,12 +465,12 @@ def test_a_fact_whose_source_is_not_in_the_index_falls_back_to_the_passage(monke
     monkeypatch.setattr(answer_module, "all_docs", [])
     monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record()])
     monkeypatch.setattr(answer_module, "search_with_distance",
-                        lambda question: [(passage("K013", "01.3 Renewal", "Register again every five years."), 0.6)])
+                        lambda question: [(passage("K013", "01.3 Renewal", "Register again with DTI every five years."), 0.6)])
 
     text, sources, kind = answer("How much is DTI business name registration?")
 
     assert kind == "answer"
-    assert text == "Renewal\nRegister again every five years."
+    assert text == "Renewal\nRegister again with DTI every five years."
 
 
 def test_the_real_facts_do_not_take_over_a_yes_no_question(monkeypatch, facts_on):

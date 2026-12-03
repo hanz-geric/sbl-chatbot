@@ -48,13 +48,24 @@ def is_tagalog(question):
     return bool(TAGALOG_QUESTION.search(asked)) or len(set(TAGALOG_WORDS.findall(asked))) >= 2
 
 
+# A yes/no question ("Do I still need to pay…?", "Kailangan ko pa bang magbayad…?") gets the plain
+# opening: "Here's what you need" would be a wrong reading of it.
+YES_NO = re.compile(facts.YES_NO_OPENER)
+TAGALOG_YES_NO = re.compile(r"\bba\b|\bbang\b")
+# A page title that says nothing to a reader is left out of the opening line.
+UNREADABLE_TITLE = re.compile(r"^\W*(?:\d|php\b)|updated as of|common questions|_|^[^a-z]*$", re.IGNORECASE)
+
+
 def what_is_asked(question, tagalog):
     asked = facts.normalize(question)
-    if tagalog:
+    if YES_NO.match(asked) or (TAGALOG_YES_NO.search(asked) and not TAGALOG_QUESTION.search(asked)):
+        return None
+    # The shared attribute words come first: they know "valid" and "processing" in either language.
+    found = facts.attributes_asked(asked)
+    if tagalog and not found:
         for attribute, words in TAGALOG_ASKS:
             if re.search(words, asked):
                 return attribute
-    found = facts.attributes_asked(asked)
     # "How do I start ... and what do I need" is a how-to question first.
     if HOW.search(asked) and "how_to_apply" in found:
         return "how_to_apply"
@@ -64,6 +75,10 @@ def what_is_asked(question, tagalog):
 def subject_of(title):
     """The page a title is about: the last part of "Topic > Page", without the section number."""
     return SECTION_NUMBER.sub("", title).split(">")[-1].strip()
+
+
+def readable(subject):
+    return len(re.findall(r"[A-Za-z]{3,}", subject)) >= 2 and not UNREADABLE_TITLE.search(subject)
 
 
 def speak(question, text, sources, kind, path):
@@ -78,6 +93,8 @@ def speak(question, text, sources, kind, path):
         subject = subject_of(own[0]["title"])
         # The passage path starts the answer with the page title; the opening line takes its place.
         body = rest if rest and subject_of(first) == subject else text
+        if not readable(subject):
+            return f"**{opening}:**\n{body}"
         return f"**{opening} — {subject}:**\n{body}"
     label = FACT_LABEL.match(first)
     if path == "fact" and label and rest and not any(FACT_LABEL.match(line) for line in rest.split("\n")):

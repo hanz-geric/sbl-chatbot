@@ -55,14 +55,14 @@ def count_by_attribute(records):
 # Answering from facts (#60). Only the sentence frames are fixed; every value comes from facts.json.
 # #55 (question-type preferences) needs the same keywords: import ATTRIBUTE_WORDS instead of copying.
 ATTRIBUTE_WORDS = {
-    "fee": r"\bhow much\b|\bfees?\b|\bcosts?\b|\bprice\b|\bcharges?\b|\brates?\b|\bamount\b|\bmagkano\b",
+    "fee": r"\bhow much\b|\bfees?\b|\bcosts?\b|\bprice\b|\bcharges?\b|\brates?\b|\bamount\b|\bmagkano\b|\bminimum wage\b",
     "requirements": r"\brequirements?\b|\bdocuments?\b|\bneed(?:ed|s)?\b|\bbring\b|\bsubmit\b|\bpapers\b|\brequired\b",
     "office": r"\bwhere\b|\boffices?\b|\blocated\b|\blocation\b|\baddress\b|\bsaan\b|\bnasaan\b|\bopisina\b|\btanggapan\b",
     "eligibility": r"\bwho can\b|\beligib\w*|\bqualif\w*|\bsino ang (?:pwede|puwede|maaari)\w*",
     "validity": r"\bvalid\b|\bvalidity\b|\bexpire\w*",
     "processing_time": r"\bprocessing\b|\bhow long\b.*\b(?:take|process|wait)\b|\bhow many days\b|\bturnaround\b|\bgaano katagal\b.*\b(?:proseso|process|makuha|maproseso)\b|\bilang araw\b",
     "penalty": r"\bpenalt\w*|\bsurcharge\b|\bfines?\b|\blate\b",
-    "how_to_apply": r"\bhow (?:do|can|should|to)\b.*\b(?:apply|register|get|start|file|enroll|avail)\b|\bhow to\b|\bapply\b|\bsteps?\b|\bprocedure\b",
+    "how_to_apply": r"\bhow (?:do|can|should|to)\b.*\b(?:apply|register|get|start|file|enroll|avail)\b|\bhow to\b|\bapply\b|\bsteps?\b|\bprocedure\b|\bpaano\b|\bpano\b",
 }
 MAIN_ATTRIBUTES = ["fee", "office", "requirements"]
 # answer.py answers penalty questions through answer_from_penalty_fact(), which checks that
@@ -84,6 +84,8 @@ ATTRIBUTE_NAMES = {"fee": "fee", "office": "office", "requirements": "requiremen
                    "how_to_apply": "steps to apply"}
 
 # Facts hold fees, offices and the like, not explanations, so these questions go to the passages.
+# "When is the deadline…" asks for a date, which no fact attribute holds; the passages have it.
+TIME_QUESTION = r"\bwhen\b|\bkailan\b|\bdeadlines?\b|\bhanggang kailan\b"
 DESCRIPTIVE_WORDS = r"\bbenefits?\b|\badvantages?\b|\bwhat is\b|\bwhat are\b|\bexplain\b|\bdescribe\b|\bmeans?\b"
 # A yes/no question needs a passage that says yes or no. "Do I need a business permit for an
 # online store?" matches the requirements words through "need", but a list of requirements
@@ -233,6 +235,8 @@ def fact_answer(question, records=None, find_source=None):
     yes_no = re.match(YES_NO_OPENER, asked) or (TAGALOG_PARTICLE.search(asked)
                                                 and not TAGALOG_QUESTION_WORD.search(asked))
     if yes_no:
+        return None
+    if not attributes and re.search(TIME_QUESTION, asked):
         return None
     if not attributes and re.search(DESCRIPTIVE_WORDS, asked):
         return None

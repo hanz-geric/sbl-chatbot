@@ -85,7 +85,36 @@ ALWAYS_OFF_TOPIC = [
     re.compile(r"\bNBA\b", re.IGNORECASE),
     re.compile(r"\bfootball\b", re.IGNORECASE),
     re.compile(r"\bjoke\b", re.IGNORECASE),
+    # A forecast is never in the knowledge base, however close a page about typhoons looks.
+    # "weather-proof packaging" is kept by BUSINESS_WORDS, which is checked first.
+    re.compile(r"\bweather\b|\bforecast\b|\buulan\b|\bpanahon bukas\b", re.IGNORECASE),
 ]
+
+# Tagalog words and the English words the knowledge base uses for them. The pages are in English,
+# so a Tagalog question found nothing to match: "ano ang kailangan para magtayo ng negosyo" shared
+# no word with the page that answers it. The English words are added to what is searched and to
+# what the subject guard compares; the question itself is never changed. Every entry is a plain
+# dictionary meaning, so this is a word list we can read and check, not a model.
+TAGALOG_TO_ENGLISH = {
+    "magtayo": "start", "itayo": "start", "magsimula": "start", "simulan": "start", "magbukas": "start open",
+    "negosyo": "business", "tindahan": "store", "kailangan": "requirements need", "kakailanganin": "requirements",
+    "magbayad": "pay fee", "magbabayad": "pay fee", "bayad": "fee pay", "bayaran": "pay", "buwis": "tax",
+    "magkano": "fee cost", "halaga": "cost", "saan": "where office", "nasaan": "where office",
+    "opisina": "office", "tanggapan": "office", "paano": "how", "pano": "how",
+    "magparehistro": "register registration", "magrehistro": "register registration",
+    "irehistro": "register registration", "rehistro": "registration", "pagrehistro": "registration",
+    "pautang": "loan", "utang": "loan", "puhunan": "capital", "tulong": "help assistance",
+    "empleyado": "employees", "manggagawa": "workers employees", "sahod": "wage", "suweldo": "wage salary",
+    "isara": "close closing", "magsasara": "close closing", "pagsasara": "closing", "kailan": "when deadline",
+    "libre": "free", "pagkain": "food", "lisensya": "license", "permiso": "permit", "multa": "penalty",
+    "kooperatiba": "cooperative", "pangalan": "name", "katagal": "long", "proseso": "processing",
+}
+
+
+def search_query(question):
+    """The question, plus English words for its Tagalog words, for the search and the subject guard."""
+    words = [TAGALOG_TO_ENGLISH[word] for word in facts.normalize(question).split() if word in TAGALOG_TO_ENGLISH]
+    return question + (" " + " ".join(dict.fromkeys(words)) if words else "")
 
 # Insults and profanity, in Tagalog, English and Taglish (found in the browser on 2026-12-03:
 # "potangina mo" was answered with a DA press release). They get the off-topic line and nothing
@@ -574,6 +603,39 @@ def shares_subject(question, doc):
     return any(word in words or (len(word) >= 5 and word[:5] in stems) for word in asked)
 
 
+# A body named in capitals ("BDO", "BFP", "LBP") must appear in the passages that answer: a BDO
+# interest-rate question was answered with the DA's Agri-Negosyo rate because both pages are
+# about loans. Words in capitals that are not names of a body are ignored.
+NAMED_BODY = re.compile(r"\b[A-Z][A-Z0-9&-]{1,7}\b")
+NOT_A_BODY = {"I", "ID", "OK", "PH", "PHP", "OFW", "OFWS", "MSME", "MSMES", "FAQ", "VAT", "TIN", "AM", "PM", "LGU", "CAR"}
+
+
+# A page may name a body in full instead: the DTI's own FAQ says "Department of Trade and Industry".
+# A page published by the body (its section is the agency, as for extracted pages) names it too.
+BODY_NAMES = {
+    "DTI": "department of trade and industry", "BIR": "bureau of internal revenue",
+    "SEC": "securities and exchange commission", "CDA": "cooperative development authority",
+    "SSS": "social security system", "DOLE": "department of labor and employment",
+    "DSWD": "department of social welfare and development", "TESDA": "technical education and skills",
+    "DOST": "department of science and technology", "FDA": "food and drug administration",
+    "BFP": "bureau of fire protection", "DA": "department of agriculture", "OWWA": "overseas workers welfare",
+    "HDMF": "pag ibig", "PAG-IBIG": "home development mutual fund", "IPOPHL": "intellectual property office",
+    "LBP": "land bank", "DBP": "development bank of the philippines", "NCSC": "national commission of senior citizens",
+}
+
+
+def mentions(doc, body):
+    text = " " + facts.normalize(doc.page_content + " " + doc.metadata.get("title", "")) + " "
+    full = BODY_NAMES.get(body)
+    return (" " + facts.normalize(body) + " " in text or (full is not None and " " + full + " " in text)
+            or str(doc.metadata.get("section", "")).upper() == body or str(doc.metadata.get("agency", "")).upper() == body)
+
+
+def names_another_body(question, passages):
+    named = {word for word in NAMED_BODY.findall(question) if word not in NOT_A_BODY}
+    return any(not any(mentions(doc, body) for doc in passages) for body in named)
+
+
 def with_advisory(text, question, top):
     """One fixed line for a question about something that changes (#56)."""
     if not TIME_WORDS.search(question):
@@ -605,7 +667,7 @@ def answer_with_path(question):
     if is_vague_follow_up(question):
         return no_match_for(None), [], "no_match", ""
 
-    found = search_with_distance(question)
+    found = search_with_distance(search_query(question))
     with_distance = for_category(question, for_place(question, found))
     results = [doc for doc, _ in with_distance]
     best = with_distance[0][1] if with_distance else None
@@ -631,9 +693,13 @@ def answer_with_path(question):
         return no_match_for(results[0]), [], "no_match", ""
     # The answer is built only from passages that share the question's subject; if none does,
     # decline. Related sources (#56) are still chosen from everything the search found.
-    about = [doc for doc in results if shares_subject(question, doc)]
+    about = [doc for doc in results if shares_subject(search_query(question), doc)]
+    # Only passages that mention every body the question names ("BDO", "BFP") may answer it.
+    about = [doc for doc in about if not names_another_body(question, [doc])]
     if not about:
         return no_match_for(None), [], "no_match", ""
+    if about[0].metadata.get("section", "").startswith("08.3"):
+        return no_match_for(about[0]), [], "no_match", ""
     text, used = combine_best_units(question, about[:MAX_PASSAGES])
     text = with_advisory(text, question, about[0])
     return text, with_related(unique_sources(used), used, results), "answer", "passages"
