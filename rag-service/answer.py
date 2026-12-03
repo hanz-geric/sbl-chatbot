@@ -326,6 +326,37 @@ def no_page_reply(question, found):
     return NO_PAGE_REPLY.format(town=town, office=municipal_office(town))
 
 
+# Categories the search cannot tell apart (#90). An employer of a business and an employer of
+# a kasambahay register differently, but the household-employer pages are about employer
+# registration, so they score well for "Do I have to register my employees with SSS?" and the
+# reader is sent through the wrong process. Like for_place() for towns: a passage whose title
+# puts it in a category is left out when the question names a sibling category and not its own.
+CATEGORIES = {
+    "household employer": {
+        "page": re.compile(r"\bhousehold\b|\bkasambahay\b|\bdomestic\b"),
+        "named": re.compile(r"\bhousehold\b|\bkasambahay\b|\bdomestic\b|\bhelpers?\b|\byaya\b|\bmaids?\b"),
+        "sibling": re.compile(r"\bemployees?\b|\bstaff\b|\bworkers?\b|\bempleyado\b|\bmanggagawa\b"),
+    },
+}
+
+
+def category_of(doc):
+    title = facts.normalize(doc.metadata.get("title", ""))
+    return next((name for name, rule in CATEGORIES.items() if rule["page"].search(title)), None)
+
+
+def for_category(question, pairs):
+    """The passages whose category the question allows."""
+    asked = facts.normalize(question)
+    kept = []
+    for doc, distance in pairs:
+        rule = CATEGORIES.get(category_of(doc))
+        if rule and rule["sibling"].search(asked) and not rule["named"].search(asked):
+            continue
+        kept.append((doc, distance))
+    return kept
+
+
 def office_for(doc):
     """The office to name for a passage: its agency, else the office for its section."""
     if doc is None:
@@ -509,7 +540,7 @@ def answer_with_path(question):
         return no_match_for(None), [], "no_match", ""
 
     found = search_with_distance(question)
-    with_distance = for_place(question, found)
+    with_distance = for_category(question, for_place(question, found))
     results = [doc for doc, _ in with_distance]
     best = with_distance[0][1] if with_distance else None
 

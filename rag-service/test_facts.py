@@ -220,6 +220,33 @@ def test_no_matching_entity_or_attribute_returns_none():
     assert ask("Where is DTI business name registration done?", [fact()]) is None
 
 
+import pytest  # noqa: E402
+
+
+# Terse queries (#90): "dti fee" is two words, and the only reading people mean is the business
+# name fee. The bare agency is still not an alias, because longer DTI questions are about other things.
+@pytest.mark.parametrize("question", ["dti fee", "DTI fees?", "how much is dti", "magkano dti", "What is the DTI fee?"])
+def test_a_terse_dti_fee_query_reads_as_business_name_registration(question):
+    text, _ = ask(question, [fact()])
+
+    assert text.startswith("Fee — DTI business name registration")
+
+
+@pytest.mark.parametrize("question", [
+    "Are DTI trainings free?",                       # T30: about trainings, and a yes/no question
+    "Does DTI give capital or cash to start a business?",  # T31
+    "dti trustmark fee",                             # names its own thing
+    "dti office",                                    # an attribute the primary entity has no fact for
+    "dti",                                           # no attribute at all
+    "Is there a DTI fee?",                           # yes/no
+])
+def test_a_dti_query_that_is_not_terse_is_left_alone(question):
+    trustmark = fact(id="F093", entity="DTI Trustmark", aliases=["DTI Trustmark", "Trustmark"], value="PHP 130", source_id="K005")
+    result = ask(question, [fact(), trustmark])
+
+    assert result is None or not result[0].startswith("Fee — DTI business name registration")
+
+
 def test_a_descriptive_question_without_an_attribute_goes_to_the_passages():
     assert ask("What is DTI business name registration and what are its benefits?", [fact()]) is None
     assert ask("Explain DTI business name registration", [fact()]) is None

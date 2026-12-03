@@ -1020,3 +1020,68 @@ def test_the_kabayan_greeting_does_not_filter_passages_either():
 
     assert kept("Kabayan, how do I get a business permit?", titles) == titles
     assert kept("How do I get a business permit in Kabayan?", titles) == []
+
+
+# A sibling category (#90): an employer of a business and an employer of a kasambahay register
+# differently, and the household pages score well for any employer question.
+HOUSEHOLD_PAGE = "Household Employer > Register to My.SSS as a Household Employer"
+EMPLOYER_PAGE = "Hiring employees > SSS employer registration"
+
+
+@pytest.mark.parametrize("question", [
+    "Do I have to register my employees with SSS?",
+    "How do I register my staff with SSS?",
+    "Paano irehistro ang mga empleyado ko sa SSS?",
+])
+def test_a_question_about_employees_is_not_answered_from_a_household_employer_page(monkeypatch, question):
+    index_with(monkeypatch, HOUSEHOLD_PAGE, EMPLOYER_PAGE, results=[HOUSEHOLD_PAGE, EMPLOYER_PAGE])
+
+    _, sources, kind, path = reply(question)
+
+    assert (kind, path) == ("answer", "passages")
+    assert [source["title"] for source in sources] == [EMPLOYER_PAGE]
+
+
+@pytest.mark.parametrize("question", [
+    "How do I register my kasambahay with SSS?",
+    "How do I register as a household employer with SSS?",
+    "Do I register domestic workers with SSS?",
+])
+def test_a_question_about_a_household_still_gets_the_household_page(monkeypatch, question):
+    index_with(monkeypatch, HOUSEHOLD_PAGE, EMPLOYER_PAGE, results=[HOUSEHOLD_PAGE, EMPLOYER_PAGE])
+
+    _, sources, _, _ = reply(question)
+
+    assert sources[0]["title"] == HOUSEHOLD_PAGE
+
+
+def test_a_question_naming_neither_category_is_unchanged(monkeypatch):
+    index_with(monkeypatch, HOUSEHOLD_PAGE, EMPLOYER_PAGE, results=[HOUSEHOLD_PAGE, EMPLOYER_PAGE])
+
+    _, sources, _, _ = reply("How do I register with SSS?")
+
+    assert sources[0]["title"] == HOUSEHOLD_PAGE
+
+
+def test_the_category_rule_covers_every_household_page_title():
+    titles = ["Household Employer", "kasambahay > Registration",
+              "Formal Economy Members > • Household Help",
+              "Hiring employees > Pag-IBIG for a kasambahay (household employee)",
+              EMPLOYER_PAGE, "Hiring employees > Minimum wage in Baguio City and Benguet (Cordillera, CAR)"]
+    pairs = [pair(title) for title in titles]
+
+    kept = [doc.metadata["title"] for doc, _ in answer_module.for_category("Do my employees need Pag-IBIG?", pairs)]
+
+    assert kept == titles[4:]
+
+
+def test_dti_fee_returns_the_business_name_registration_fee(monkeypatch, facts_on):
+    monkeypatch.setattr(answer_module, "all_docs", [passage("K005", "01.2 DTI Business Name Registration", "Fees.")])
+    index_with_results = [passage("K314", "Online selling > How to apply for the Trustmark, fees and validity", "PHP 130.")]
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(doc, 0.5) for doc in index_with_results])
+
+    text, _, kind, path = reply("dti fee")
+
+    assert (kind, path) == ("answer", "fact")
+    assert text.startswith("Fee — DTI business name registration")
+    assert "PHP 500" in text
