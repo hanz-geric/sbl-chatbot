@@ -142,7 +142,9 @@ def test_bmbe_question_still_declines_at_the_answer_cutoff(monkeypatch):
     text, sources, kind = answer("What is a BMBE and what are its benefits?")
 
     assert kind == "no_match"
-    assert "SB Corporation" in text
+    # The decline names the office the facts hold for what was asked about, which for a BMBE
+    # question is where to get the certificate, not the office for the passage's section.
+    assert "Negosyo Center" in text
     assert sources == []
 
 
@@ -1149,3 +1151,15 @@ def test_a_baguio_only_body_under_a_placeless_title_is_left_out():
 
     assert len(kept_bodies) == 1
     assert "DTI registers your business name" in kept_bodies[0]
+
+
+def test_a_decline_names_the_office_for_what_was_asked(found):
+    # "How do I get a barangay clearance?" declined with "Please ask DTI, DOLE or DSWD Cordillera
+    # (CAR)" -- the fallback office for a passage that has no agency. The facts hold the office
+    # for barangay clearance (F013), so the decline can name it instead of a general fallback.
+    found([passage("K197", "Topics not covered: refer to the office", "Ask the office.", section="08.3")])
+
+    text, _, kind, _ = answer_module.answer_with_path("How do I get a barangay clearance?")
+
+    assert kind == "no_match"
+    assert "barangay hall" in text, text

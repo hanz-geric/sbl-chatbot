@@ -296,7 +296,7 @@
     "entity": "BMBE certificate",
     "aliases": ["BMBE", "Barangay Micro Business Enterprise", "BMBE Certificate of Authority", "BMBE registration", "BMBE application", "micro business enterprise", "BMBEs", "Barangay Micro Business Enterprises"],
     "attribute": "office",
-    "value": "Register at a Negosyo Center, or a DTI office if no Negosyo Center is available.",
+    "value": "a Negosyo Center, or a DTI office if no Negosyo Center is available",
     "scope": "CAR",
     "source_id": "K090",
     "checked": "2026-11-23"
@@ -636,7 +636,7 @@
     "entity": "CAR minimum wage",
     "aliases": ["minimum wage Baguio", "Cordillera minimum wage", "CAR wage", "minimum wage", "daily minimum wage", "wage order", "sahod", "minimum wages", "minimum daily wage", "minimum na sahod"],
     "attribute": "office",
-    "value": "Check the National Wages and Productivity Commission at https://nwpc.dole.gov.ph/ for the current wage order.",
+    "value": "the National Wages and Productivity Commission at https://nwpc.dole.gov.ph/ for the current wage order",
     "scope": "CAR",
     "source_id": "K163",
     "checked": "2026-11-23"
