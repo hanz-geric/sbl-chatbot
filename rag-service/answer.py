@@ -496,8 +496,24 @@ def office_for(doc):
     return office
 
 
-def no_match_for(doc):
-    return f"The information is not in the knowledge base. Please ask {office_for(doc)}."
+# A decline should send the reader to the office for the thing they asked about. The facts hold
+# that office for many entities, so ask them first: "How do I get a barangay clearance?" named
+# "DTI, DOLE or DSWD Cordillera (CAR)" -- the fallback for a passage with no agency -- when F013
+# holds the barangay hall. The passage's own office stays the fallback.
+def office_from_facts(question):
+    """The office the facts hold for an entity the question names, or None."""
+    asked = facts.normalize(question)
+    for entity in facts.entity_matches(asked, FACT_RECORDS):
+        record = facts.pick_fact(asked, [r for r in FACT_RECORDS
+                                         if r["entity"] == entity and r["attribute"] == "office"])
+        if record is not None:
+            return str(record["value"]).rstrip(". ")
+    return None
+
+
+def no_match_for(doc, question=None):
+    office = office_from_facts(question) if question else None
+    return f"The information is not in the knowledge base. Please ask {office or office_for(doc)}."
 
 
 def split_units(text):
@@ -720,7 +736,7 @@ def answer_with_path(question):
     if penalty:
         return penalty[0], penalty[1], penalty[2], "penalty_fact"
     if is_vague_follow_up(question):
-        return no_match_for(None), [], "no_match", ""
+        return no_match_for(None, question), [], "no_match", ""
 
     found = search_with_distance(search_query(question))
     with_distance = for_category(question, for_place(question, found))
@@ -741,20 +757,20 @@ def answer_with_path(question):
     if no_page:
         return no_page, [], "no_match", ""
     if not results:
-        return no_match_for(None), [], "no_match", ""
+        return no_match_for(None, question), [], "no_match", ""
     if results[0].metadata.get("section", "").startswith("08.3"):
-        return no_match_for(results[0]), [], "no_match", ""
+        return no_match_for(results[0], question), [], "no_match", ""
     if best is not None and best > ANSWER_DISTANCE:
-        return no_match_for(results[0]), [], "no_match", ""
+        return no_match_for(results[0], question), [], "no_match", ""
     # The answer is built only from passages that share the question's subject; if none does,
     # decline. Related sources (#56) are still chosen from everything the search found.
     about = [doc for doc in results if shares_subject(search_query(question), doc)]
     # Only passages that mention every body the question names ("BDO", "BFP") may answer it.
     about = [doc for doc in about if not names_another_body(question, [doc])]
     if not about:
-        return no_match_for(None), [], "no_match", ""
+        return no_match_for(None, question), [], "no_match", ""
     if about[0].metadata.get("section", "").startswith("08.3"):
-        return no_match_for(about[0]), [], "no_match", ""
+        return no_match_for(about[0], question), [], "no_match", ""
     text, used = combine_best_units(question, about[:MAX_PASSAGES])
     text = with_advisory(text, question, about[0])
     return text, with_related(unique_sources(used), used, results), "answer", "passages"
