@@ -91,6 +91,8 @@ A **Start a business** button on the welcome screen asks three questions as butt
 `guide.py` holds the rules in one table at the top of the file, so the team can check them against the knowledge base. The order is registry (DTI, SEC or CDA), then barangay clearance, then the business permit for the chosen location, then BIR registration, and the FDA licence when it sells food. Each step shows that entity's `fee`, `office` and `requirements` facts, filled with #60's frames, and #60's scope rule applies: a town that is not Baguio never sees a Baguio City fact. A step with no facts for the place names the office to ask instead. Sources are every fact's source passage, listed once, with its `checked` date.
 
 There is no agent, router model, answer-generation model, streaming loop, or web-search tool. The application does not call Ollama or Tavily.
+**Assistant voice.** `app.py` puts an `answer` in the assistant's voice with `assistant_voice.speak()`: one fixed opening line that fits the question, in English or in Tagalog to match it ("Here's how to apply — Sari-sari store in Baguio City:", "Narito ang bayad — DTI business name registration:"), in place of the raw page title or the fact's label. The answer under it is unchanged, word for word. Declines are left as they are. `evaluate.py` calls `answer_with_path()` directly, so it still measures the answer itself.
+
 `answer()` labels a result as `answer`, `no_match`, or `off_topic`; only `answer` results save sources. An `answer` result also carries up to `MAX_RELATED = 2` **related sources** (#56): passages the search found that the answer did not use, marked `related` in the saved JSON and shown with a "Related" badge, each with its URL when it has one. Every source carries the passage's last-checked date when it has one, normalised to `YYYY-MM-DD` by `iso_date()` so a fact's date and a passage's date read the same. A question with a time word (`TIME_WORDS`: latest, new, recent, this year, current, deadline, schedule, announcement, update, upcoming) gets one fixed line after the answer naming the office's current advisory, from `office_for()`, which is also what a no-match reply names.
 
 ---
@@ -579,6 +581,7 @@ CREATE TABLE IF NOT EXISTS conversations (
 | `ANSWER_DISTANCE` | Keeps weak, uncovered matches from being shown as answers. |
 | Off-topic keywords | Handles clearly unrelated questions without blocking business questions containing words such as weather or packaging. |
 | Sources from retrieved documents | Prevents the system from inventing source references. |
+| Assistant voice from fixed lines | The answer should read like an assistant, not a document dump, but rewording it with a model is how a chatbot starts inventing things. So the voice is only an opening line chosen from fixed English and Tagalog sentences by what the question asks; the answer under it is the data word for word. Numbered steps render as a list and tables as tables. |
 | Flask + Jinja + SQLite | Keeps the local application simple and uses one Python-based server. |
 | Flask on `127.0.0.1` | Runs the application locally on the team member's computer. |
 

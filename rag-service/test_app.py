@@ -53,10 +53,13 @@ def test_ask_saves_answer_with_sources_and_seconds(client, monkeypatch):
     )
 
     assert response.mimetype == "text/plain"
-    assert response.get_data(as_text=True) == "DTI registration information."
+    reply = response.get_data(as_text=True)
+    # The answer is shown in the assistant's voice (assistant_voice.py), with the answer itself
+    # kept word for word, and what is saved is exactly what was shown.
+    assert reply.endswith("\nDTI registration information.")
 
     [bot] = bot_messages()
-    assert bot["content"] == "DTI registration information."
+    assert bot["content"] == reply
     assert json.loads(bot["sources"]) == {"path": "passages", "items": sources}
     assert bot["response_time"] is not None
 
