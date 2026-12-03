@@ -620,7 +620,10 @@ BODY_NAMES = {
     "DOST": "department of science and technology", "FDA": "food and drug administration",
     "BFP": "bureau of fire protection", "DA": "department of agriculture", "OWWA": "overseas workers welfare",
     "HDMF": "pag ibig", "PAG-IBIG": "home development mutual fund", "IPOPHL": "intellectual property office",
-    "LBP": "land bank", "DBP": "development bank of the philippines", "NCSC": "national commission of senior citizens",
+    "LBP": "land bank", "DBP": "development bank of the philippines",
+    # Private banks are named in loan questions too, and an all-caps question keeps only the
+    # bodies listed here, so they belong in the list.
+    "BDO": "bdo unibank", "BPI": "bank of the philippine islands", "PNB": "philippine national bank", "NCSC": "national commission of senior citizens",
 }
 
 
@@ -631,9 +634,19 @@ def mentions(doc, body):
             or str(doc.metadata.get("section", "")).upper() == body or str(doc.metadata.get("agency", "")).upper() == body)
 
 
-def names_another_body(question, passages):
+def named_bodies(question):
+    """The bodies the question names. Capitals are the signal, so a question typed entirely in
+    capitals has none to give: every word in "HOW MUCH IS THE DTI FEE?" looks like a name, and
+    demanding a passage that mentions HOW, MUCH, THE and FEE declined a question that is answered
+    when it is typed normally. There, only bodies we already know by name count."""
     named = {word for word in NAMED_BODY.findall(question) if word not in NOT_A_BODY}
-    return any(not any(mentions(doc, body) for doc in passages) for body in named)
+    if question == question.upper():
+        named = {word for word in named if word in BODY_NAMES}
+    return named
+
+
+def names_another_body(question, passages):
+    return any(not any(mentions(doc, body) for doc in passages) for body in named_bodies(question))
 
 
 def with_advisory(text, question, top):

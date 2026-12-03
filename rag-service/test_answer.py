@@ -1087,3 +1087,11 @@ def test_dti_fee_returns_the_business_name_registration_fee(monkeypatch, facts_o
     assert (kind, path) == ("answer", "fact")
     assert text.startswith("Fee — DTI business name registration")
     assert "PHP 500" in text
+
+def test_a_question_typed_in_capitals_is_answered_like_any_other():
+    # NAMED_BODY reads a capitalised word as the name of a body. In a question typed entirely in
+    # capitals every word looks like one, so "HOW MUCH IS THE DTI FEE?" demanded a passage that
+    # mentions HOW, MUCH, THE and FEE, and nothing qualified: the answer became a decline.
+    assert answer_module.named_bodies("How do I close my BDO account?") == {"BDO"}
+    assert answer_module.named_bodies("HOW DO I CLOSE MY BDO ACCOUNT?") == {"BDO"}
+    assert answer_module.named_bodies("WHAT ARE THE BENEFITS OF A BMBE?") == set()
