@@ -213,15 +213,64 @@
         .sources a{
             color: #1f6f50;
         }
-        .sources .related{
-            margin-left: 4px;
-            padding: 1px 6px;
-            border-radius: 8px;
+
+        .answer-card{
+            background: #ffffff;
+            border: 1px solid #dce8e2;
+            border-left: 4px solid #1f6f50;
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-top: 4px;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+        .answer-label{
+            display: inline-block;
+            margin-bottom: 8px;
+            padding: 3px 8px;
+            border-radius: 999px;
             background: #e8f2ee;
             color: #1f6f50;
             font-size: 11px;
+            font-weight: 600;
         }
-        .sources .checked{
+        .answer-text{
+            color: #1c2421;
+        }
+        .answer-source{
+            margin-top: 12px;
+            padding-top: 9px;
+            border-top: 1px solid #e8eeeb;
+            font-size: 12px;
+            color: #5f6b66;
+            overflow-wrap: anywhere;
+        }
+        .answer-source a,
+        .related-pages a{
+            color: #1f6f50;
+            font-weight: 600;
+        }
+        .other-sources ul,
+        .related-pages ul{
+            margin: 5px 0 0;
+            padding-left: 18px;
+        }
+        .related-pages{
+            margin-top: 10px;
+            font-size: 12px;
+            color: #5f6b66;
+        }
+        .related-pages summary{
+            cursor: pointer;
+            color: #1f6f50;
+            font-weight: 600;
+        }
+        .related-pages li{
+            margin-top: 5px;
+            overflow-wrap: anywhere;
+        }
+
+        .checked{
             margin-left: 4px;
             color: #8a938f;
             font-size: 11px;
@@ -326,6 +375,12 @@
             75%{ content: "..."; }
         }
         @media (max-width: 600px){
+            .bot{
+                max-width: 94%;
+            }
+            .answer-card{
+                padding: 10px 11px;
+            }
             .layout{
                 height: 100vh;
                 margin: 0;

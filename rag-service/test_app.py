@@ -43,8 +43,8 @@ def test_ask_saves_answer_with_sources_and_seconds(client, monkeypatch):
 
     monkeypatch.setattr(
         app,
-        "answer",
-        lambda question: ("DTI registration information.", sources, "answer"),
+        "answer_with_path",
+        lambda question: ("DTI registration information.", sources, "answer", "passages"),
     )
 
     response = client.post(
@@ -57,15 +57,15 @@ def test_ask_saves_answer_with_sources_and_seconds(client, monkeypatch):
 
     [bot] = bot_messages()
     assert bot["content"] == "DTI registration information."
-    assert json.loads(bot["sources"]) == sources
+    assert json.loads(bot["sources"]) == {"path": "passages", "items": sources}
     assert bot["response_time"] is not None
 
 
 def test_ask_saves_no_match_without_sources(client, monkeypatch):
     monkeypatch.setattr(
         app,
-        "answer",
-        lambda question: (NO_RESULTS_REPLY, [], "no_match"),
+        "answer_with_path",
+        lambda question: (NO_RESULTS_REPLY, [], "no_match", ""),
     )
 
     response = client.post(
@@ -129,7 +129,13 @@ def test_response_time_is_labelled(tmp_path, monkeypatch):
     assert "Answered in 12.3 s" in html
 
 
-def messages_html(tmp_path, monkeypatch, sources):
+def messages_html(tmp_path, monkeypatch, sources, path="passages", content="Answer"):
+    """The /messages HTML for one saved bot reply.
+
+    `path` is the answer path #61 saves beside the sources; `path=None` writes the plain
+    list a row saved before #61 holds, so both shapes stay covered.
+    """
+    tmp_path.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(app, "DB_PATH", tmp_path / "chat.db")
     app.create_table()
 
@@ -138,17 +144,21 @@ def messages_html(tmp_path, monkeypatch, sources):
     with client.session_transaction() as s:
         s["sid"] = "test"
 
-    app.save_message("test", "bot", "Answer", json.dumps(sources), 9.3)
+    saved = sources if path is None else {"path": path, "items": sources}
+    app.save_message("test", "bot", content, json.dumps(saved) if sources else None, 9.3)
 
     return client.get("/messages").get_data(as_text=True)
 
 
-def test_sources_are_collapsed_with_a_count_and_no_status_tag(tmp_path, monkeypatch):
+def test_answer_card_shows_main_sources_without_status_tags(
+    tmp_path, monkeypatch
+):
     html = messages_html(tmp_path, monkeypatch, [
         {
             "title": "BNRS FAQ",
             "status": "VERIFIED, AUTO-EXTRACTED",
             "url": "https://bnrs.dti.gov.ph/faq",
+            "checked": "2026-11-30",
         },
         {
             "title": "DTI programs",
@@ -157,8 +167,10 @@ def test_sources_are_collapsed_with_a_count_and_no_status_tag(tmp_path, monkeypa
         },
     ])
 
-    assert "<details" in html
-    assert "<summary>Sources (2)</summary>" in html
+    assert 'class="answer-card"' in html
+    assert "From:" in html
+    assert "BNRS FAQ" in html
+    assert "DTI programs" in html
     assert "VERIFIED" not in html
 
 
@@ -190,8 +202,8 @@ def test_section_numbers_are_removed_from_source_titles(tmp_path, monkeypatch):
 def test_new_chat_starts_empty_and_keeps_old_messages(client, monkeypatch):
     monkeypatch.setattr(
         app,
-        "answer",
-        lambda question: ("Answer.", [], "no_match"),
+        "answer_with_path",
+        lambda question: ("Answer.", [], "no_match", ""),
     )
 
     client.post("/ask", data={"question": "First chat question"})
@@ -216,8 +228,8 @@ def test_new_chat_starts_empty_and_keeps_old_messages(client, monkeypatch):
 def test_delete_chat_removes_only_current_chat_and_row(client, monkeypatch):
     monkeypatch.setattr(
         app,
-        "answer",
-        lambda question: ("Answer.", [], "no_match"),
+        "answer_with_path",
+        lambda question: ("Answer.", [], "no_match", ""),
     )
 
     client.post("/ask", data={"question": "Delete me"})
@@ -283,8 +295,8 @@ def test_browser_cannot_delete_another_owner_conversation(client):
 def test_first_question_creates_conversation_with_40_character_title(client, monkeypatch):
     monkeypatch.setattr(
         app,
-        "answer",
-        lambda question: ("Answer.", [], "no_match"),
+        "answer_with_path",
+        lambda question: ("Answer.", [], "no_match", ""),
     )
     question = "A" * 50
 
@@ -503,3 +515,111 @@ def test_the_guided_checklist_refuses_a_choice_it_does_not_know(client):
 
     assert response.get_json()["status"] == "failed"
     assert app.get_messages("owner-a") == []
+
+def test_an_answer_renders_a_card_with_where_it_came_from(tmp_path, monkeypatch):
+    html = messages_html(tmp_path, monkeypatch, [
+        {
+            "title": "01.2 DTI business name registration",
+            "status": "VERIFIED",
+            "url": "https://bnrs.dti.gov.ph/faq",
+            "checked": "2026-11-24",
+        },
+    ])
+
+    assert 'class="answer-card"' in html
+    assert "From:" in html
+    assert 'href="https://bnrs.dti.gov.ph/faq"' in html
+    assert ">DTI business name registration</a>" in html
+    assert "(checked 2026-11-24)" in html
+
+
+def test_the_card_holds_the_answer_text(tmp_path, monkeypatch):
+    """The issue asks for the answer inside the card, not above it."""
+    html = messages_html(
+        tmp_path, monkeypatch,
+        [{"title": "01.2 DTI business name registration", "status": "", "url": ""}],
+        content="The fee is PHP 500.",
+    )
+
+    inside_card = html.split('class="answer-card"')[1]
+    # The answer sits between the top of the card and its From line, not above the card.
+    assert "The fee is PHP 500." in inside_card.split('class="answer-source"')[0]
+    assert "The fee is PHP 500." not in html.split('class="answer-card"')[0]
+
+
+def test_the_card_says_which_path_answered(tmp_path, monkeypatch):
+    source = [{"title": "01.2 DTI business name registration", "status": "", "url": ""}]
+
+    facts_html = messages_html(tmp_path / "a", monkeypatch, source, path="fact")
+    penalty_html = messages_html(tmp_path / "b", monkeypatch, source, path="penalty_fact")
+    passages_html = messages_html(tmp_path / "c", monkeypatch, source, path="passages")
+
+    assert "From the facts" in facts_html and "From the knowledge base" not in facts_html
+    assert "From the facts" in penalty_html
+    assert "From the knowledge base" in passages_html and "From the facts" not in passages_html
+
+
+def test_a_reply_with_no_sources_stays_a_plain_bubble(tmp_path, monkeypatch):
+    """Off-topic and no-match replies save no sources, so they get no card."""
+    html = messages_html(tmp_path, monkeypatch, [],
+                         content="I can only answer questions about business in Baguio and Benguet.")
+
+    assert 'class="answer-card"' not in html
+    assert 'class="bot"' in html
+    assert "From:" not in html
+
+
+def test_the_card_keeps_the_related_pages_out_of_the_main_sources(tmp_path, monkeypatch):
+    html = messages_html(tmp_path, monkeypatch, [
+        {"title": "01.2 DTI business name registration", "status": "", "url": ""},
+        {"title": "01.3 Renewal", "status": "", "url": "", "related": True},
+    ])
+
+    before_details, _, inside_details = html.partition("<details")
+    assert "DTI business name registration" in before_details
+    assert "Renewal" not in before_details
+    assert "Related official pages (1)" in inside_details
+    assert "Renewal" in inside_details
+
+
+def test_the_card_names_the_other_main_sources(tmp_path, monkeypatch):
+    html = messages_html(tmp_path, monkeypatch, [
+        {"title": "01.2 DTI business name registration", "status": "", "url": ""},
+        {"title": "02.1A Official eBPLS portal", "status": "", "url": ""},
+    ])
+
+    assert "Other sources:" in html
+    assert "Official eBPLS portal" in html
+
+
+def test_a_message_saved_before_the_card_still_renders(tmp_path, monkeypatch):
+    """A pre-#61 row holds a plain list and no path: the card shows no label."""
+    html = messages_html(tmp_path, monkeypatch, [
+        {
+            "title": "01.2 DTI business name registration",
+            "status": "VERIFIED",
+            "url": "",
+            "checked": "2026-11-24",
+        },
+    ], path=None)
+
+    assert 'class="answer-card"' in html
+    assert "From:" in html
+    assert "DTI business name registration" in html.split('class="answer-source"')[1]
+    assert "(checked 2026-11-24)" in html
+    assert "From the facts" not in html
+    assert "From the knowledge base" not in html
+
+
+def test_ask_saves_the_answer_path_beside_the_sources(client, monkeypatch):
+    sources = [{"title": "01.2 DTI business name registration", "status": "", "url": ""}]
+    monkeypatch.setattr(app, "answer_with_path",
+                        lambda question: ("The fee is PHP 500.", sources, "answer", "fact"))
+
+    sign_in(client, "owner-a")
+    client.post("/ask", data={"question": "How much is the DTI fee?"})
+
+    bot = app.get_messages("owner-a")[-1]
+    assert bot["path"] == "fact"
+    assert bot["own_sources"] == sources
+    assert bot["related_sources"] == []
