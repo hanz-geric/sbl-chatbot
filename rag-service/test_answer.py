@@ -356,7 +356,7 @@ def test_every_output_unit_is_word_for_word_from_a_passage(found):
     text, _, _ = answer("How do I register with DTI and what is the fee?")
 
     source_text = "\n".join(clean_context(doc.page_content) for doc in passages)
-    for line in text.split("\n"):
+    for line in text.split("\n\n"):
         for unit in re.split(r"(?<=[.!?])\s+", line):
             assert unit in source_text
 
@@ -430,7 +430,7 @@ def test_a_fee_question_gets_the_fact_answer_with_its_source_and_date(monkeypatc
     text, sources, kind = answer("How much is DTI business name registration?")
 
     assert kind == "answer"
-    assert text == "Fee for DTI business name registration: PHP 500 for a city scope."
+    assert text == "Fee — DTI business name registration:\nPHP 500 for a city scope"
     assert sources == [{"title": "01.2 DTI business name registration", "status": "VERIFIED", "url": "", "checked": "2026-11-29"}]
 
 
@@ -620,7 +620,7 @@ def test_a_fact_answer_also_gets_the_advisory_note(monkeypatch, facts_on):
     text, _, kind = answer("When does the business permit expire this year?")
 
     assert kind == "answer"
-    assert text.startswith("Validity for Mayor's Permit:")
+    assert text.startswith("Validity — Mayor's Permit:")
     assert text.endswith("Please check the current advisory from Baguio City Permits and Licensing Division.")
 
 
@@ -658,7 +658,7 @@ def test_a_fact_answer_reports_the_fact_path(monkeypatch, facts_on):
 
     assert kind == "answer"
     assert path == "fact"
-    assert text.startswith("Fee for DTI business name registration:")
+    assert text.startswith("Fee — DTI business name registration:")
 
 
 def test_a_penalty_fact_answer_reports_its_own_path(monkeypatch, facts_on):
@@ -700,3 +700,107 @@ def test_answer_still_returns_three_values(found):
 
     assert len(result) == 3
     assert result == answer_module.answer_with_path("How often do I renew my registration?")[:3]
+
+
+def test_an_uncovered_fact_declines_through_answer(monkeypatch, facts_on):
+    # #80: the fact says the knowledge base lacks the value, so this is a no_match with no
+    # sources and no path, not an answer that happens to read like a decline.
+    source = passage("K005", "01.2 Barangay clearance", "Ask the barangay hall.", section="01.2")
+    monkeypatch.setattr(answer_module, "all_docs", [source])
+    monkeypatch.setattr(answer_module, "FACT_RECORDS", [fact_record(
+        entity="barangay clearance", aliases=["barangay business clearance"], attribute="fee",
+        covered=False, value="the barangay hall of the barangay where the business is located",
+        source_id="K005")])
+    monkeypatch.setattr(answer_module, "search_with_distance", lambda question: [(source, 0.5)])
+
+    text, sources, kind, path = answer_module.answer_with_path("How much is the barangay clearance fee?")
+
+    assert (kind, path) == ("no_match", "")
+    assert sources == []
+    assert text.startswith("The fee for barangay clearance is not in the knowledge base.")
+
+
+def test_a_numbered_step_keeps_its_text(found):
+    # "Benguet: 1." then "Choose New Registration..." on the next line read as two fragments;
+    # a number and its full stop are a list marker, not the end of a sentence (#61).
+    found([passage("K003", "01.2 DTI registration",
+                   "Steps on BNRS for sole proprietors: 1. Choose New Registration and fill in owner details.",
+                   section="01.2")])
+
+    text, _, _ = answer("How do I register my business name with DTI?")
+
+    assert "1. Choose New Registration and fill in owner details." in text
+
+
+def test_a_numbered_procedure_stays_in_one_piece(found):
+    # Found by testing: the BNRS steps came back as 1, 2, 4, 5 because the procedure split
+    # into six units and only MAX_UNITS survive. A procedure is one thing, like a table.
+    found([passage("K003", "01.2 DTI registration",
+                   "Steps on BNRS for sole proprietors: 1. Choose New Registration and fill in owner details. "
+                   "2. Pick the territorial scope and check name availability. "
+                   "3. Write down the Reference Code; it is used for all BNRS transactions. "
+                   "4. Fill in the addresses and accept the Undertaking. "
+                   "5. Pay within 7 calendar days or the application is abandoned. "
+                   "6. The certificate is emailed after payment.",
+                   section="01.2")])
+
+    text, _, _ = answer("How do I register a business name on BNRS?")
+
+    for step in ["1. Choose New Registration", "2. Pick the territorial scope",
+                 "3. Write down the Reference Code", "4. Fill in the addresses",
+                 "5. Pay within 7 calendar days", "6. The certificate is emailed"]:
+        assert step in text, step
+
+
+def test_ordinary_sentences_still_split(found):
+    found([passage("K004", "01.2 DTI registration",
+                   "A business name is registered with DTI. The fee depends on the territorial scope. "
+                   "Renewal falls every five years.", section="01.2")])
+
+    text, _, _ = answer("What is the DTI business name fee?")
+
+    assert "The fee depends on the territorial scope." in text
+
+def pair(title):
+    return (passage("K001", title, "Some text about permits."), 0.5)
+
+
+def kept(question, titles):
+    return [doc.metadata["title"] for doc, _ in
+            answer_module.for_place(question, [pair(title) for title in titles])]
+
+
+def test_a_passage_about_another_lgu_is_left_out():
+    # Baguio City is not a Benguet town, so an owner in Mankayan must not be answered from a
+    # Baguio-only page. Before this the fact path declined and the passages served Baguio anyway.
+    titles = ["Documentary requirements for a new business permit in Baguio City",
+              "Business permit in Itogon, Benguet > New permit requirements",
+              "Overview: registration is more than one step"]
+
+    assert kept("Where is the business permit office in Mankayan?", titles) == [
+        "Overview: registration is more than one step"]
+
+
+def test_a_page_for_the_whole_region_is_kept_for_any_town():
+    # "Baguio City and Benguet" covers the province too, so it must survive the filter. These
+    # are the contact directories and wage pages a Benguet owner needs most.
+    titles = ["Contact directory > BIR offices in Baguio City and Benguet",
+              "Hiring employees > Minimum wage in Baguio City and Benguet (Cordillera, CAR)",
+              "Contact directory > SSS branches in Baguio City and La Trinidad"]
+
+    assert kept("Where is the BIR office in Kapangan?", titles) == titles
+
+
+def test_a_town_keeps_its_own_page_and_loses_a_siblings():
+    titles = ["Business permit in Itogon, Benguet > New permit requirements",
+              "Business permit in Bokod, Benguet > Requirements and steps"]
+
+    assert kept("business permit in Itogon", titles) == [titles[0]]
+    assert kept("business permit in Bokod", titles) == [titles[1]]
+
+
+def test_a_question_naming_no_place_keeps_every_passage():
+    titles = ["Documentary requirements for a new business permit in Baguio City",
+              "Business permit in Itogon, Benguet > New permit requirements"]
+
+    assert kept("How do I get a business permit?", titles) == titles

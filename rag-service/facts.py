@@ -34,6 +34,10 @@ def check_facts(records, index_ids, left_out_ids=()):
             problems.append(f"{record['id']} ({record['entity']}): attribute {record['attribute']} is not one of {', '.join(ATTRIBUTES)}")
         if record["scope"] not in SCOPES:
             problems.append(f"{record['id']} ({record['entity']}): scope {record['scope']} is not one of {', '.join(SCOPES)}")
+        if "covered" in record and not isinstance(record["covered"], bool):
+            problems.append(f"{record['id']} ({record['entity']}): covered must be true or false")
+        if record.get("covered") is False and not str(record.get("value", "")).strip():
+            problems.append(f"{record['id']} ({record['entity']}): an uncovered fact needs a value naming where to ask")
         try:
             date.fromisoformat(record["checked"])
         except ValueError:
@@ -65,22 +69,31 @@ MAIN_ATTRIBUTES = ["fee", "office", "requirements"]
 # the question names what the value is about. Answering them here too would drop that check
 # and label a business-tax surcharge as a permit's penalty, so this path leaves them alone.
 ATTRIBUTES_ELSEWHERE = ["penalty"]
-FRAMES = {
-    "fee": "Fee for {entity}: {value}.",
-    "office": "Office for {entity}: {value}.",
-    "requirements": "Requirements for {entity}: {value}.",
-    "eligibility": "Eligibility for {entity}: {value}.",
-    "validity": "Validity for {entity}: {value}.",
-    "processing_time": "Processing time for {entity}: {value}.",
-    "penalty": "Penalty for {entity}: {value}.",
-    "how_to_apply": "To apply for {entity}: {value}.",
-}
+# "Pure retrieval": the assistant adds no prose of its own. A fact renders as a label built
+# from the record's own entity and attribute fields, then the value exactly as facts.json
+# holds it -- no connective wording ("Fee for X is ...") and no added full stop.
+LABEL = "{attribute} — {entity}:"
+# A fact can record that the knowledge base does not have the value (#80). Its `value` then
+# holds where to ask, and the assistant declines instead of filling a frame: answering
+# "Fee for barangay clearance: the fee is not covered..." reads like a fee and is counted as
+# an answer when it is really a decline.
+UNCOVERED_FRAME = "The {attribute} for {entity} is not in the knowledge base. Please ask {value}."
+ATTRIBUTE_NAMES = {"fee": "fee", "office": "office", "requirements": "requirements",
+                   "eligibility": "eligibility", "validity": "validity",
+                   "processing_time": "processing time", "penalty": "penalty",
+                   "how_to_apply": "steps to apply"}
+
 # Facts hold fees, offices and the like, not explanations, so these questions go to the passages.
 DESCRIPTIVE_WORDS = r"\bbenefits?\b|\badvantages?\b|\bwhat is\b|\bwhat are\b|\bexplain\b|\bdescribe\b|\bmeans?\b"
 # A yes/no question needs a passage that says yes or no. "Do I need a business permit for an
 # online store?" matches the requirements words through "need", but a list of requirements
 # never answers it, and the knowledge base has a passage that does.
 YES_NO_OPENER = r"^(?:do|does|did|is|are|am|can|could|should|must|will|would|may|have|has)\b"
+# Tagalog marks a yes/no question with the particle "ba": "Kailangan ko ba ng business
+# permit?". It also appears in content questions ("Magkano ba ang fee?"), which the facts
+# should still answer, so a question word rules it out.
+TAGALOG_PARTICLE = re.compile(r"\bba\b")
+TAGALOG_QUESTION_WORD = re.compile(r"\b(?:magkano|saan|kailan|paano|ano|anong|sino|bakit|ilan)\b")
 # A fact answers a question about a place only when its scope covers that place. Baguio City
 # and La Trinidad are separate LGUs with their own fees and offices, and Benguet is a province
 # that contains La Trinidad but not Baguio City, so a sibling's fact is never used.
@@ -92,7 +105,19 @@ SCOPES_FOR_PLACE = {
 }
 # Where the question names no place, answer for Baguio City, the assistant's own city.
 FALLBACK_SCOPES = ["Baguio City", "nationwide", "CAR", "Benguet"]
-PLACE_WORDS = {"La Trinidad": "la trinidad", "Baguio City": "baguio", "Benguet": "benguet", "CAR": "cordillera"}
+# Each place is named by any of these words. Benguet lists its municipalities: a question
+# naming one used to match no place at all and fall back to Baguio City, so an owner in
+# Itogon was sent to Baguio City Hall -- a different LGU. La Trinidad keeps its own entry
+# because it has facts of its own and is more specific than the province.
+PLACE_WORDS = {
+    "La Trinidad": ["la trinidad"],
+    "Baguio City": ["baguio"],
+    # "tuba" and "atok" are words in their own right; matching one only narrows the scope
+    # to the province the question is already about, so a false match costs nothing.
+    "Benguet": ["benguet", "itogon", "tuba", "sablan", "kapangan", "kibungan", "bakun",
+                "mankayan", "buguias", "atok", "kabayan", "bokod", "tublay"],
+    "CAR": ["cordillera"],
+}
 # Most specific first: "Baguio City and Benguet" is about Baguio City.
 PLACE_SPECIFICITY = ["La Trinidad", "Baguio City", "Benguet", "CAR"]
 
@@ -147,20 +172,32 @@ def pick_for_place(place, candidates):
 
 
 def pick_fact(question, candidates):
-    named = [scope for scope, word in PLACE_WORDS.items() if f" {word} " in f" {question} "]
+    padded = f" {question} "
+    named = [scope for scope, words in PLACE_WORDS.items()
+             if any(f" {word} " in padded for word in words)]
     place = next((scope for scope in PLACE_SPECIFICITY if scope in named), None)
     return pick_for_place(place, candidates)
 
 
 def fill_frame(record):
+    if record.get("covered") is False:
+        return UNCOVERED_FRAME.format(attribute=ATTRIBUTE_NAMES[record["attribute"]],
+                                     entity=record["entity"], value=str(record["value"]).rstrip(". "))
+    label = LABEL.format(attribute=ATTRIBUTE_NAMES[record["attribute"]].capitalize(),
+                         entity=record["entity"])
     value = record["value"]
     if isinstance(value, list):
-        return FRAMES[record["attribute"]].split(":")[0].format(entity=record["entity"]) + ":\n" + "\n".join("* " + item for item in value)
-    return FRAMES[record["attribute"]].format(entity=record["entity"], value=str(value).rstrip(". "))
+        return label + "\n" + "\n".join("* " + item for item in value)
+    return label + "\n" + str(value)
 
 
 def fact_answer(question, records=None, find_source=None):
-    """(text, sources) built from facts.json, or None when the facts don't cover the question."""
+    """(text, sources, kind) built from facts.json, or None when the facts say nothing.
+
+    `kind` is "answer" normally, and "no_match" when every fact the question asked for is
+    marked uncovered (#80): the knowledge base knows it does not have the value, which is
+    better than letting a passage guess, but it is a decline and not an answer.
+    """
     records = load_facts() if records is None else records
     asked = normalize(question)
     entities = entity_matches(asked, records)
@@ -169,7 +206,9 @@ def fact_answer(question, records=None, find_source=None):
     attributes = [a for a in attributes_asked(asked) if a not in ATTRIBUTES_ELSEWHERE]
     if not attributes and any(a in ATTRIBUTES_ELSEWHERE for a in attributes_asked(asked)):
         return None
-    if re.match(YES_NO_OPENER, asked):
+    yes_no = re.match(YES_NO_OPENER, asked) or (TAGALOG_PARTICLE.search(asked)
+                                                and not TAGALOG_QUESTION_WORD.search(asked))
+    if yes_no:
         return None
     if not attributes and re.search(DESCRIPTIVE_WORDS, asked):
         return None
@@ -186,8 +225,12 @@ def fact_answer(question, records=None, find_source=None):
                 return None
             used.append(record)
 
+    # An uncovered fact contributes its "ask here instead" line but no source.
+    covered = [record for record in used if record.get("covered") is not False]
+    kind = "answer" if covered else "no_match"
+
     sources = []
-    for record in used:
+    for record in covered:
         source = find_source(record["source_id"])
         if source is None:
             # This index does not have the fact's passage, so the passages answer instead.
@@ -197,4 +240,4 @@ def fact_answer(question, records=None, find_source=None):
             sources.append({**source, "checked": record["checked"]})
         else:
             known["checked"] = min(known["checked"], record["checked"])
-    return "\n".join(fill_frame(record) for record in used), sources
+    return "\n\n".join(fill_frame(record) for record in used), sources, kind

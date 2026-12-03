@@ -351,6 +351,8 @@ Passages are shown to users as written, so the index stores them already cleaned
 - **Flagged passages.** Passages under 120 characters after cleaning (`MIN_PASSAGE_LENGTH`) are reported by id so #51 can rewrite them. They are still indexed, because a short passage still answers a question. Only a passage that cleaning leaves empty is kept out.
 - **Stories are left out.** Extracted passages whose title matches `STORY_TITLE_RULES` (success story, "farmer thrives", "from X to Y", "keeping a legacy"), or whose text carries at least two of `STORY_TEXT_RULES` (`she/he/they says|shares|explains`, personal journey, source of inspiration, inspiring story), are not indexed. The count per agency is printed.
 - **Agency notices are left out.** An extracted passage whose title begins with `ADVISORY`, `ANNOUNCEMENT` or `NOTICE` **and** whose text says a service is briefly unavailable (`NOTICE_TITLE_RULES` + `NOTICE_TEXT_RULES`) is not indexed: it answers no question and goes stale (#51). The title alone is not enough — TESDA posts course requirements under "ANNOUNCEMENT", and those stay. Notices are counted with the stories.
+- **Page furniture is left out.** An extracted passage carrying crawler navigation text (`CHROME_RULES`: "Search (Combination + S)", "Menu GOVPH" and the like), titled only with a month name (`MONTH_TITLE`), or made of two or more "Read More" teasers with a press dateline, is not indexed (#71). A product index with "Read More" links but no dateline, such as the SSS loans page, is kept.
+- **Press releases from elsewhere are left out.** An extracted passage with a `Posted on <date>` dateline that does not mention CAR, Cordillera, Baguio or Benguet is news about another province. Every chunk sharing a dropped article's title goes with it, because the crawler splits an article across passages and only one chunk carries the dateline. The counts are printed separately from the stories.
 - **Other-region passages are left out.** Extracted passages that name another region (`OTHER_REGION_RULES`: NCR, Region I–XIII, CALABARZON, BARMM and the rest) without mentioning CAR, Cordillera, Baguio or Benguet, and without nationwide wording, are not indexed when the text also reads as region-specific (a regional wage order, or an event held at another regional office). The count per agency is printed.
 - **Last-checked dates.** A `(checked <date>)` note in the passage becomes `last_checked` in metadata, for sources (#56) and for conflicts.
 - **Conflicting amounts are reported.** Passages from the same agency with very similar titles and text but different PHP amounts or percentages are listed with their ids, dates and values, for the team to resolve.
@@ -384,6 +386,7 @@ Exact values (fees, requirements, offices, and penalties) are stored as **facts*
 - `value` is a string, or a list of strings for `requirements`.
 - `scope` is one of `nationwide`, `Baguio City`, `La Trinidad`, `Benguet`, `CAR`.
 - `aliases` are other names for the thing itself, never ways of asking a question.
+- `covered` is optional and `true` by default. `covered: false` records that the knowledge base does **not** have this value; `value` then holds **where to ask** instead, and the assistant declines (`kind` `no_match`, no sources) rather than filling a frame (#80). Two facts use it: F014 (barangay clearance fee) and F025 (CDA registration fee).
 - `checked` is the date (YYYY-MM-DD) someone checked the value against the source.
 
 `build_index.py` calls `facts.check_facts()` before it touches the index. The build stops, naming each bad fact, when:
@@ -486,6 +489,8 @@ Very short context-dependent follow-ups such as "how long," "when," "tell me," "
 ### Source format
 
 Sources are stored in `messages.sources` as `{"path": ..., "items": [...]}` since #61, so the answer card can say which path answered without a new column. `path` is the value `answer_with_path()` already returns for #57 — `"penalty_fact"`, `"fact"` or `"passages"` — and `items` is the source list. A row written before #61 holds a plain list; `get_messages()` accepts both shapes and gives the template `path` (`""` for an older row), `own_sources` and `related_sources`, so the template shapes no data.
+
+A reply with no sources -- off-topic or no-match -- stays a plain bubble with no card. The card's class is `answer-card`: `card` is the chat panel's own class, and reusing it made the card inherit the panel's full-height flex layout.
 
 Each source object in `items` has this structure:
 

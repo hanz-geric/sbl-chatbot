@@ -61,6 +61,25 @@ NOTICE_TEXT_RULES = [
 ]
 
 
+# The crawler also captured page furniture: navigation boilerplate, month archive pages and
+# lists of "Read More" teasers. None of it answers a question, and shown as an answer it is
+# visibly broken (#71).
+CHROME_RULES = [
+    re.compile(r"Search \(Combination \+ S\)", re.IGNORECASE),
+    re.compile(r"Shortcut for search page", re.IGNORECASE),
+    re.compile(r"Menu GOVPH", re.IGNORECASE),
+    re.compile(r"click the close the button", re.IGNORECASE),
+]
+MONTH_TITLE = re.compile(
+    r"^(?:January|February|March|April|May|June|July|August|September|October|November|December)\s*$",
+    re.IGNORECASE,
+)
+# A teaser list needs both: the SSS loans page has several "Read More" links but describes
+# each loan, so a press dateline is what separates a news listing from a product index.
+READ_MORE = re.compile(r"Read More", re.IGNORECASE)
+DATELINE = re.compile(r"Posted on \w+ \d{1,2}, \d{4}")
+
+
 CAR_RULES = [
     re.compile(r"\bCAR\b"),
     re.compile(r"\bCordillera\b", re.IGNORECASE),
@@ -152,6 +171,29 @@ def is_service_notice(chunk):
         return False
 
     return any(rule.search(text) for rule in NOTICE_TEXT_RULES)
+
+
+def is_press_release(chunk):
+    """A dated news item about somewhere else (#71).
+
+    Every one of the 36 dated passages in the index was news from another province, and not
+    one mentioned the region, so the region decides. Fee wording does not: eight of them
+    carried a peso amount only because the news was about money being handed out.
+    """
+    text = str(chunk.get("title", "") or "") + " " + str(chunk.get("text", "") or "")
+    if not DATELINE.search(text):
+        return False
+    return not any(rule.search(text) for rule in CAR_RULES)
+
+
+def is_page_furniture(chunk):
+    """Navigation boilerplate, a month archive page, or a list of news teasers (#71)."""
+    text = str(chunk.get("text", "") or "")
+    if any(rule.search(text) for rule in CHROME_RULES):
+        return True
+    if MONTH_TITLE.match(str(chunk.get("title", "") or "").strip()):
+        return True
+    return len(READ_MORE.findall(text)) >= 2 and bool(DATELINE.search(text))
 
 
 def is_other_region(text):
@@ -320,11 +362,21 @@ def prepare_chunks(hand_checked, scraped):
     documents = []
     flagged_ids = []
     story_counts = defaultdict(int)
+    furniture_counts = defaultdict(int)
+    press_counts = defaultdict(int)
     region_counts = defaultdict(int)
     retained_chunks = []
 
     excluded_stories = []
     excluded_regions = []
+
+    # The crawler splits an article across passages and only one chunk carries the dateline,
+    # so every chunk of a press release's title goes with it (#71).
+    press_titles = {
+        (chunk.get("agency") or chunk.get("section") or "", clean_title(chunk.get("title", "")))
+        for chunk in scraped
+        if is_press_release(chunk)
+    }
 
     combined = (
         [(chunk, False) for chunk in hand_checked]
@@ -342,6 +394,19 @@ def prepare_chunks(hand_checked, scraped):
             flagged_ids.append(chunk.get("id", ""))
 
         if not cleaned_text.strip():
+            continue
+
+        same_article = (chunk.get("agency") or chunk.get("section") or "", title) in press_titles
+        if is_scraped and (is_page_furniture(chunk) or is_press_release(chunk) or same_article):
+            agency = chunk.get("agency") or chunk.get("section") or "Unknown"
+            if is_page_furniture(chunk):
+                furniture_counts[agency] += 1
+                reason = "page_furniture"
+            else:
+                press_counts[agency] += 1
+                reason = "press_release"
+            excluded_stories.append({"id": chunk.get("id", ""), "agency": agency, "title": title,
+                                     "text": cleaned_text, "reason": reason})
             continue
 
         if is_scraped and (is_success_story(chunk) or is_service_notice(chunk)):
@@ -402,6 +467,8 @@ def prepare_chunks(hand_checked, scraped):
         "documents": documents,
         "flagged_ids": flagged_ids,
         "story_counts": dict(story_counts),
+        "furniture_counts": dict(furniture_counts),
+        "press_counts": dict(press_counts),
         "region_counts": dict(region_counts),
         "excluded_stories": excluded_stories,
         "excluded_regions": excluded_regions,
@@ -455,6 +522,14 @@ def build_index():
         result["story_counts"],
     )
     print(
+        "Page-furniture exclusions by agency:",
+        result["furniture_counts"],
+    )
+    print(
+        "Press-release exclusions by agency:",
+        result["press_counts"],
+    )
+    print(
         "Other-region exclusions by agency:",
         result["region_counts"],
     )
@@ -503,11 +578,13 @@ def build_index():
     )
 
     stories = sum(result["story_counts"].values())
+    furniture = sum(result["furniture_counts"].values())
+    press = sum(result["press_counts"].values())
     regions = sum(result["region_counts"].values())
     print(
         f"Done. The collection has {len(vector_store.get()['ids'])} passages "
         f"({hand_checked_kept} hand-checked + {extracted_kept} extracted; "
-        f"{stories} stories and {regions} other-region passages left out, "
+        f"{stories} stories, {furniture} page-furniture, {press} press releases and {regions} other-region passages left out, "
         f"{len(result['flagged_ids'])} passages flagged, {len(result['conflicts'])} conflicts)."
     )
 

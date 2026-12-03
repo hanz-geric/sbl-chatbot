@@ -1,8 +1,13 @@
 """The guided "Start a business" checklist (#62).
 
 The steps come from this one table so the team can check them against the knowledge base,
-and every value shown comes from `facts.json` through the same frames as #60. Nothing here
-is an answer written ahead of time: a step with no facts says so.
+and every value shown comes from `facts.json`. Nothing here is an answer written ahead of
+time: a step with no facts says so.
+
+What this module contributes is structure, not content: which steps there are, the order
+they are done in, and the headings that label them. The text of an answer is always the
+retrieved value. The one sentence written here is the decline for a step the knowledge
+base does not cover, and it names no office, fee or requirement.
 """
 
 import facts
@@ -16,16 +21,17 @@ REGISTRY = {
 PERMIT = {
     "Baguio City": "Mayor's Permit",
     "La Trinidad": "La Trinidad business permit",
+    # The knowledge base has no permit facts for the other Benguet towns, and says so
+    # through an uncovered record (#80) that names where to ask. That keeps the pointer
+    # hand-checked and dated instead of hard-coded here.
+    "Benguet": "municipal business permit",
 }
-# A town with no facts of its own still gets a step, naming where to go.
-OTHER_PERMIT = {"name": "Business permit from your municipal hall",
-                "office": "the municipal hall of the town where the business is"}
 COMMON = ["barangay clearance", None, "BIR registration"]   # None is the permit for the location
 FOOD = "FDA License to Operate"
 EMPLOYER = ["SSS employer registration", "PhilHealth employer registration", "Pag-IBIG employer registration"]
 # Shown for each step, in this order, when the entity has them.
 STEP_ATTRIBUTES = ["fee", "office", "requirements"]
-NO_FACTS = "Details for this step are not in the knowledge base. Please ask {office}."
+NO_FACTS = "Details for this step are not in the knowledge base."
 
 
 def step_for(entity, location, records, find_source):
@@ -38,6 +44,9 @@ def step_for(entity, location, records, find_source):
         if record is None:
             continue
         lines.append(facts.fill_frame(record))
+        if record.get("covered") is False:
+            # The line says the knowledge base lacks the value, so there is nothing to cite (#80).
+            continue
         source = find_source(record["source_id"])
         if source is not None and source["title"] not in [s["title"] for s in sources]:
             sources.append({**source, "checked": record["checked"]})
@@ -55,10 +64,6 @@ def checklist(business_type, sells_food, location, records=None, find_source=Non
 
     steps = []
     for entity in entities:
-        if entity is None:
-            steps.append({"name": OTHER_PERMIT["name"], "lines": [],
-                          "sources": [], "office": OTHER_PERMIT["office"]})
-            continue
         steps.append(step_for(entity, location, records, find_source))
     return steps
 
@@ -78,7 +83,7 @@ def as_text(steps, location):
         if step["lines"]:
             lines.extend(step["lines"])
         else:
-            lines.append(NO_FACTS.format(office=step.get("office", "the office that issues it")))
+            lines.append(NO_FACTS)
     return "\n".join(lines)
 
 

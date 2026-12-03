@@ -35,7 +35,11 @@ LIST_ITEM = re.compile(r"^\s*(?:[*\-\u2022]|\d+[.)])\s+")
 TABLE_ROW = re.compile(r"^\s*\|")
 # "**Do I still pay the fee?**" means nothing without the line that answers it.
 QUESTION_LINE = re.compile(r"^\s*\*\*.+\?\*\*\s*$")
-SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"(])")
+SENTENCE_END = re.compile(r"(?<=[.!?])(?<![0-9]\.)\s+(?=[A-Z0-9\"(])")
+# A numbered procedure is one thing, like a table: scoring its steps separately dropped
+# step 3 of the BNRS steps ("Write down the Reference Code"), because the passage made six
+# units and only MAX_UNITS survive. A line holding 1. and 2. is kept whole.
+NUMBERED_RUN = re.compile(r"(?<![0-9])\b1[.)]\s.*?(?<![0-9])\b2[.)]\s", re.DOTALL)
 
 # Question-type cues (#55). Similarity alone does not always pick the sentence the user
 # wants: for "How much is a DTI business name?" the sentence describing registration can
@@ -210,6 +214,55 @@ def unique_sources(results, related=False):
     return sources
 
 
+# Baguio City and each Benguet municipality are separate LGUs with their own permit pages.
+# The fact path has refused a sibling's fact since #60, but the passages had no such rule, so
+# a question about Mankayan was answered from a Baguio page. A passage is tied to one town
+# only when its title names that town and no other place: "Business permit in Itogon, Benguet"
+# is Itogon's, while "BIR offices in Baguio City and Benguet" covers the region and is kept
+# for every town -- those directory and wage pages are what a Benguet owner needs most.
+TOWNS = {"Baguio City": "baguio", "La Trinidad": "la trinidad", "Itogon": "itogon",
+         "Tuba": "tuba", "Sablan": "sablan", "Kapangan": "kapangan", "Kibungan": "kibungan",
+         "Bakun": "bakun", "Mankayan": "mankayan", "Buguias": "buguias", "Atok": "atok",
+         "Kabayan": "kabayan", "Bokod": "bokod", "Tublay": "tublay"}
+# A title that pairs a place with another one is about both, not about the first.
+COVERS_MORE = re.compile(r"\b(?:and|at|or) benguet\b|\b(?:and|at|or) la trinidad\b|\b(?:and|at|or) cordillera\b|\b(?:and|at|or) car\b")
+# The province names the towns inside it, but never Baguio City, which is its own LGU.
+PROVINCE = re.compile(r"\bbenguet\b")
+
+
+def town_named(text):
+    """The one town this text is about, or None when it names none or more than one."""
+    padded = " " + facts.normalize(text) + " "
+    found = [name for name, word in TOWNS.items() if " " + word + " " in padded]
+    return found[0] if len(found) == 1 else None
+
+
+def place_of(doc):
+    """The town a passage belongs to, or None when it serves more than one."""
+    title = doc.metadata.get("title", "")
+    if COVERS_MORE.search(facts.normalize(title)):
+        return None
+    return town_named(title)
+
+
+def for_place(question, pairs):
+    """The passages whose town the question allows (#60's scope rule, for the passages)."""
+    asked = facts.normalize(question)
+    town = town_named(asked)
+    province = PROVINCE.search(asked) and town is None
+    if town is None and not province:
+        return pairs
+    kept = []
+    for doc, distance in pairs:
+        where = place_of(doc)
+        if where is None or where == town:
+            kept.append((doc, distance))
+        elif province and where != "Baguio City":
+            # "a Benguet town" allows any of them, but Baguio City is not one.
+            kept.append((doc, distance))
+    return kept
+
+
 def office_for(doc):
     """The office to name for a passage: its agency, else the office for its section."""
     if doc is None:
@@ -279,6 +332,8 @@ def split_units(text):
         if block:
             units.append("\n".join([line] + block))
         elif LIST_ITEM.match(line) or TABLE_ROW.match(line):
+            units.append(line)
+        elif NUMBERED_RUN.search(line):
             units.append(line)
         else:
             units.extend(SENTENCE_END.split(line))
@@ -390,7 +445,7 @@ def answer_with_path(question):
     if is_vague_follow_up(question):
         return no_match_for(None), [], "no_match", ""
 
-    with_distance = search_with_distance(question)
+    with_distance = for_place(question, search_with_distance(question))
     results = [doc for doc, _ in with_distance]
     best = with_distance[0][1] if with_distance else None
 
@@ -400,6 +455,9 @@ def answer_with_path(question):
     fact_result = facts.fact_answer(question, FACT_RECORDS, find_source)
     if fact_result:
         text = with_advisory(fact_result[0], question, results[0] if results else None)
+        # A fact can say the knowledge base lacks the value: that is a decline (#80).
+        if fact_result[2] == "no_match":
+            return text, [], "no_match", ""
         return text, fact_result[1], "answer", "fact"
     if not results:
         return no_match_for(None), [], "no_match", ""

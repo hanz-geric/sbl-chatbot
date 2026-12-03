@@ -2,7 +2,7 @@
   {
     "id": "F001",
     "entity": "DTI business name registration",
-    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS"],
+    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS", "business name", "register a business name", "business name with DTI", "DTI business name certificate", "bussiness name registration", "pangalan ng negosyo", "rehistro ng pangalan ng negosyo"],
     "attribute": "fee",
     "value": "PHP 500 (city/municipality scope) plus PHP 30 documentary stamp tax; PHP 200 barangay, PHP 1,000 regional, PHP 2,000 national, each plus PHP 30",
     "scope": "nationwide",
@@ -12,7 +12,7 @@
   {
     "id": "F002",
     "entity": "DTI business name registration",
-    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS"],
+    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS", "business name", "register a business name", "business name with DTI", "DTI business name certificate", "bussiness name registration", "pangalan ng negosyo", "rehistro ng pangalan ng negosyo"],
     "attribute": "validity",
     "value": "Valid for 5 years from the date of registration",
     "scope": "nationwide",
@@ -22,7 +22,7 @@
   {
     "id": "F003",
     "entity": "Mayor's Permit",
-    "aliases": ["business permit", "Mayor's Permit", "permit to operate"],
+    "aliases": ["business permit", "Mayor's Permit", "permit to operate", "mayors permit", "mayor permit", "business licence", "business license", "buisness permit", "bussiness permit", "Baguio business permit", "permit sa negosyo", "permit ng negosyo", "BPLD"],
     "attribute": "office",
     "value": "Permits and Licensing Division, 1st Floor, Left Wing, Baguio City Hall, or online through the eBPLS portal at https://ebpls.baguio.gov.ph",
     "scope": "Baguio City",
@@ -32,7 +32,7 @@
   {
     "id": "F004",
     "entity": "DTI business name registration",
-    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS"],
+    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS", "business name", "register a business name", "business name with DTI", "DTI business name certificate", "bussiness name registration", "pangalan ng negosyo", "rehistro ng pangalan ng negosyo"],
     "attribute": "eligibility",
     "value": "Any Filipino at least 18 years old can register. Foreign nationals authorized to do business in the Philippines may also register.",
     "scope": "nationwide",
@@ -42,7 +42,7 @@
   {
     "id": "F005",
     "entity": "DTI business name registration",
-    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS"],
+    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS", "business name", "register a business name", "business name with DTI", "DTI business name certificate", "bussiness name registration", "pangalan ng negosyo", "rehistro ng pangalan ng negosyo"],
     "attribute": "how_to_apply",
     "value": "Register online through BNRS at https://bnrs.dti.gov.ph. DTI regional and provincial offices and Negosyo Centers can assist with online applications.",
     "scope": "nationwide",
@@ -52,7 +52,7 @@
   {
     "id": "F006",
     "entity": "Mayor's Permit",
-    "aliases": ["business permit", "Mayor's Permit", "permit to operate"],
+    "aliases": ["business permit", "Mayor's Permit", "permit to operate", "mayors permit", "mayor permit", "business licence", "business license", "buisness permit", "bussiness permit", "Baguio business permit", "permit sa negosyo", "permit ng negosyo", "BPLD"],
     "attribute": "requirements",
     "value": ["Business permit application form", "DTI, SEC or CDA business registration", "barangay business clearance", "lease contract or proof of ownership", "locational or zoning clearance", "health or sanitary clearance", "building clearance", "sewerage and parks clearance", "fire safety clearance", "authorization letter if another person processes the application"],
     "scope": "Baguio City",
@@ -62,7 +62,7 @@
   {
     "id": "F007",
     "entity": "Mayor's Permit",
-    "aliases": ["business permit", "Mayor's Permit", "permit to operate"],
+    "aliases": ["business permit", "Mayor's Permit", "permit to operate", "mayors permit", "mayor permit", "business licence", "business license", "buisness permit", "bussiness permit", "Baguio business permit", "permit sa negosyo", "permit ng negosyo", "BPLD"],
     "attribute": "validity",
     "value": "A business permit is valid for one year and must be renewed every year.",
     "scope": "Baguio City",
@@ -72,7 +72,7 @@
   {
     "id": "F008",
     "entity": "Mayor's Permit",
-    "aliases": ["business permit", "Mayor's Permit", "permit to operate"],
+    "aliases": ["business permit", "Mayor's Permit", "permit to operate", "mayors permit", "mayor permit", "business licence", "business license", "buisness permit", "bussiness permit", "Baguio business permit", "permit sa negosyo", "permit ng negosyo", "BPLD"],
     "attribute": "how_to_apply",
     "value": "Apply through eBPLS at https://ebpls.baguio.gov.ph or in person at the Permits and Licensing Division, 1st Floor, Left Wing, Baguio City Hall.",
     "scope": "Baguio City",
@@ -82,7 +82,7 @@
   {
     "id": "F009",
     "entity": "Mayor's Permit",
-    "aliases": ["business permit", "Mayor's Permit", "permit to operate"],
+    "aliases": ["business permit", "Mayor's Permit", "permit to operate", "mayors permit", "mayor permit", "business licence", "business license", "buisness permit", "bussiness permit", "Baguio business permit", "permit sa negosyo", "permit ng negosyo", "BPLD"],
     "attribute": "penalty",
     "value": "Late business tax payment can incur a surcharge of up to 25% plus 2% interest per month.",
     "scope": "Baguio City",
@@ -92,7 +92,7 @@
   {
     "id": "F010",
     "entity": "La Trinidad business permit",
-    "aliases": ["La Trinidad Mayor's Permit", "La Trinidad business permit", "LT BPLS"],
+    "aliases": ["La Trinidad Mayor's Permit", "La Trinidad business permit", "LT BPLS", "business permit in La Trinidad", "La Trinidad permit", "permit sa La Trinidad"],
     "attribute": "requirements",
     "value": ["Unified Application Form", "DTI, SEC or CDA registration", "barangay business clearance", "sketch of the business location", "zoning clearance", "Engineering Office clearance or occupancy certificate", "sanitary permit or health certificate", "Tax Order of Payment", "Fire Safety Inspection Certificate", "proof of right to use the place"],
     "scope": "La Trinidad",
@@ -102,7 +102,7 @@
   {
     "id": "F011",
     "entity": "La Trinidad business permit",
-    "aliases": ["La Trinidad Mayor's Permit", "La Trinidad business permit", "LT BPLS"],
+    "aliases": ["La Trinidad Mayor's Permit", "La Trinidad business permit", "LT BPLS", "business permit in La Trinidad", "La Trinidad permit", "permit sa La Trinidad"],
     "attribute": "office",
     "value": "La Trinidad Business Permits and Licensing Section; Tax and assessment at the Municipal Treasury Office.",
     "scope": "La Trinidad",
@@ -112,7 +112,7 @@
   {
     "id": "F012",
     "entity": "La Trinidad business permit",
-    "aliases": ["La Trinidad Mayor's Permit", "La Trinidad business permit", "LT BPLS"],
+    "aliases": ["La Trinidad Mayor's Permit", "La Trinidad business permit", "LT BPLS", "business permit in La Trinidad", "La Trinidad permit", "permit sa La Trinidad"],
     "attribute": "how_to_apply",
     "value": "Submit documents at the BPLS, get the Tax Order of Payment, pay at the Municipal Treasury Office, then show the official receipt to claim the permit and plate.",
     "scope": "La Trinidad",
@@ -122,7 +122,7 @@
   {
     "id": "F013",
     "entity": "barangay clearance",
-    "aliases": ["barangay business clearance", "barangay permit", "barangay hall clearance"],
+    "aliases": ["barangay business clearance", "barangay permit", "barangay hall clearance", "barangay clearance", "brgy clearance", "brgy business clearance", "barangay certification", "clearance sa barangay"],
     "attribute": "office",
     "value": "The barangay hall of the barangay where the business is located.",
     "scope": "nationwide",
@@ -132,9 +132,10 @@
   {
     "id": "F014",
     "entity": "barangay clearance",
-    "aliases": ["barangay business clearance", "barangay permit", "barangay hall clearance"],
+    "aliases": ["barangay business clearance", "barangay permit", "barangay hall clearance", "barangay clearance", "brgy clearance", "brgy business clearance", "barangay certification", "clearance sa barangay"],
     "attribute": "fee",
-    "value": "The fee is not covered in the knowledge base. Ask the barangay hall of the barangay where the business is located.",
+    "covered": false,
+    "value": "the barangay hall of the barangay where the business is located",
     "scope": "nationwide",
     "source_id": "K197",
     "checked": "2026-11-29"
@@ -142,7 +143,7 @@
   {
     "id": "F015",
     "entity": "BIR registration",
-    "aliases": ["BIR registration", "tax registration", "BIR COR"],
+    "aliases": ["BIR registration", "tax registration", "BIR COR", "BIR Certificate of Registration", "BIR Form 1901", "TIN registration", "BIR business registration", "pagrehistro sa BIR"],
     "attribute": "how_to_apply",
     "value": "Register online through ORUS at https://orus.bir.gov.ph/home, through NewBizReg, the Philippine Business Hub, or the RDO covering the business address.",
     "scope": "nationwide",
@@ -152,7 +153,7 @@
   {
     "id": "F016",
     "entity": "BIR registration",
-    "aliases": ["BIR registration", "tax registration", "BIR COR"],
+    "aliases": ["BIR registration", "tax registration", "BIR COR", "BIR Certificate of Registration", "BIR Form 1901", "TIN registration", "BIR business registration", "pagrehistro sa BIR"],
     "attribute": "requirements",
     "value": ["BIR Form 1901 for sole proprietors", "one government-issued ID", "proof of residence or business address if the ID has no address", "BIR Printed Invoices or a final sample of invoices from an accredited printer", "DTI certificate if applicable"],
     "scope": "nationwide",
@@ -162,7 +163,7 @@
   {
     "id": "F017",
     "entity": "BIR registration",
-    "aliases": ["BIR registration", "tax registration", "BIR COR"],
+    "aliases": ["BIR registration", "tax registration", "BIR COR", "BIR Certificate of Registration", "BIR Form 1901", "TIN registration", "BIR business registration", "pagrehistro sa BIR"],
     "attribute": "fee",
     "value": "PHP 30 documentary stamp tax on the Certificate of Registration, plus the cost of BIR Printed Invoices if purchased. The former PHP 500 annual registration fee is no longer collected.",
     "scope": "nationwide",
@@ -172,7 +173,7 @@
   {
     "id": "F018",
     "entity": "BIR registration",
-    "aliases": ["BIR registration", "tax registration", "BIR COR"],
+    "aliases": ["BIR registration", "tax registration", "BIR COR", "BIR Certificate of Registration", "BIR Form 1901", "TIN registration", "BIR business registration", "pagrehistro sa BIR"],
     "attribute": "office",
     "value": "The BIR Revenue District Office covering the place of business, or the Revenue Region 2 (CAR) office in Baguio City.",
     "scope": "Baguio City",
@@ -182,7 +183,7 @@
   {
     "id": "F019",
     "entity": "SEC stock corporation",
-    "aliases": ["SEC corporation", "stock corporation", "corporation registration"],
+    "aliases": ["SEC corporation", "stock corporation", "corporation registration", "SEC registration", "SEC incorporation", "SEC company registration", "register a corporation", "rehistro sa SEC"],
     "attribute": "fee",
     "value": "Filing fee is 1/5 of 1% of authorized capital stock or subscribed capital stock, whichever is higher, not less than PHP 2,000. Legal research fee is 1% of the filing fee, not less than PHP 10. Name verification or reservation is PHP 100 per name for 30 days.",
     "scope": "nationwide",
@@ -192,7 +193,7 @@
   {
     "id": "F020",
     "entity": "SEC stock corporation",
-    "aliases": ["SEC corporation", "stock corporation", "corporation registration"],
+    "aliases": ["SEC corporation", "stock corporation", "corporation registration", "SEC registration", "SEC incorporation", "SEC company registration", "register a corporation", "rehistro sa SEC"],
     "attribute": "how_to_apply",
     "value": "Register online through SEC eSPARC at https://esparc.sec.gov.ph.",
     "scope": "nationwide",
@@ -202,7 +203,7 @@
   {
     "id": "F021",
     "entity": "SEC One Person Corporation",
-    "aliases": ["SEC OPC", "One Person Corporation", "OPC registration"],
+    "aliases": ["SEC OPC", "One Person Corporation", "OPC registration", "OPC", "one person corp"],
     "attribute": "requirements",
     "value": ["Cover sheet", "Articles of Incorporation for an OPC", "written consent of the nominee and alternate nominee", "single stockholder's TIN"],
     "scope": "nationwide",
@@ -212,7 +213,7 @@
   {
     "id": "F022",
     "entity": "SEC One Person Corporation",
-    "aliases": ["SEC OPC", "One Person Corporation", "OPC registration"],
+    "aliases": ["SEC OPC", "One Person Corporation", "OPC registration", "OPC", "one person corp"],
     "attribute": "fee",
     "value": "Name reservation is PHP 100 per name; Articles of Incorporation filing fee is 1/5 of 1% of authorized capital stock but not less than PHP 2,000; legal research fee is 1% of the filing fee but not less than PHP 20; documentary stamp is PHP 30.",
     "scope": "nationwide",
@@ -222,7 +223,7 @@
   {
     "id": "F023",
     "entity": "SEC One Person Corporation",
-    "aliases": ["SEC OPC", "One Person Corporation", "OPC registration"],
+    "aliases": ["SEC OPC", "One Person Corporation", "OPC registration", "OPC", "one person corp"],
     "attribute": "how_to_apply",
     "value": "Register with SEC online through eSPARC at https://esparc.sec.gov.ph, not with DTI.",
     "scope": "nationwide",
@@ -232,7 +233,7 @@
   {
     "id": "F024",
     "entity": "CDA cooperative registration",
-    "aliases": ["CDA cooperative", "cooperative registration", "e-CoopRIS"],
+    "aliases": ["CDA cooperative", "cooperative registration", "e-CoopRIS", "CDA", "CDA registration", "register a cooperative", "coop registration", "kooperatiba"],
     "attribute": "how_to_apply",
     "value": "Register online through CDA's eCoopRIS at https://cs.cda.gov.ph/ecoopris/users/login.",
     "scope": "nationwide",
@@ -242,9 +243,10 @@
   {
     "id": "F025",
     "entity": "CDA cooperative registration",
-    "aliases": ["CDA cooperative", "cooperative registration", "e-CoopRIS"],
+    "aliases": ["CDA cooperative", "cooperative registration", "e-CoopRIS", "CDA", "CDA registration", "register a cooperative", "coop registration", "kooperatiba"],
     "attribute": "fee",
-    "value": "Name reservation is PHP 100 for 30 days, PHP 200 for 60 days, or PHP 300 for 90 days. This is not the CDA registration fee. The CDA registration fee is not covered.",
+    "covered": false,
+    "value": "the Cooperative Development Authority (CDA)",
     "scope": "nationwide",
     "source_id": "K146",
     "checked": "2026-11-23"
@@ -252,7 +254,7 @@
   {
     "id": "F026",
     "entity": "CDA cooperative registration",
-    "aliases": ["CDA cooperative", "cooperative registration", "e-CoopRIS"],
+    "aliases": ["CDA cooperative", "cooperative registration", "e-CoopRIS", "CDA", "CDA registration", "register a cooperative", "coop registration", "kooperatiba"],
     "attribute": "office",
     "value": "Cooperative Development Authority (CDA).",
     "scope": "nationwide",
@@ -262,7 +264,7 @@
   {
     "id": "F027",
     "entity": "BMBE certificate",
-    "aliases": ["BMBE", "Barangay Micro Business Enterprise", "BMBE Certificate of Authority"],
+    "aliases": ["BMBE", "Barangay Micro Business Enterprise", "BMBE Certificate of Authority", "BMBE registration", "BMBE application", "micro business enterprise"],
     "attribute": "eligibility",
     "value": "A Barangay Micro Business Enterprise is a business in production, processing, trading or services with total assets, excluding land, of PHP 3 million or less.",
     "scope": "nationwide",
@@ -272,7 +274,7 @@
   {
     "id": "F028",
     "entity": "BMBE certificate",
-    "aliases": ["BMBE", "Barangay Micro Business Enterprise", "BMBE Certificate of Authority"],
+    "aliases": ["BMBE", "Barangay Micro Business Enterprise", "BMBE Certificate of Authority", "BMBE registration", "BMBE application", "micro business enterprise"],
     "attribute": "fee",
     "value": "The DTI BMBE Certificate of Authority is free of charge.",
     "scope": "nationwide",
@@ -282,7 +284,7 @@
   {
     "id": "F029",
     "entity": "BMBE certificate",
-    "aliases": ["BMBE", "Barangay Micro Business Enterprise", "BMBE Certificate of Authority"],
+    "aliases": ["BMBE", "Barangay Micro Business Enterprise", "BMBE Certificate of Authority", "BMBE registration", "BMBE application", "micro business enterprise"],
     "attribute": "requirements",
     "value": ["DTI, SEC or CDA certificate", "BMBE form"],
     "scope": "nationwide",
@@ -292,7 +294,7 @@
   {
     "id": "F030",
     "entity": "BMBE certificate",
-    "aliases": ["BMBE", "Barangay Micro Business Enterprise", "BMBE Certificate of Authority"],
+    "aliases": ["BMBE", "Barangay Micro Business Enterprise", "BMBE Certificate of Authority", "BMBE registration", "BMBE application", "micro business enterprise"],
     "attribute": "office",
     "value": "Register at a Negosyo Center, or a DTI office if no Negosyo Center is available.",
     "scope": "CAR",
@@ -302,7 +304,7 @@
   {
     "id": "F031",
     "entity": "Negosyo Center help",
-    "aliases": ["Negosyo Center", "DTI Negosyo", "business counseling"],
+    "aliases": ["Negosyo Center", "DTI Negosyo", "business counseling", "Negosyo Centre", "Negosyo Center Baguio", "Negosyo Center help"],
     "attribute": "how_to_apply",
     "value": "Walk in at the nearest Negosyo Center or DTI provincial office.",
     "scope": "nationwide",
@@ -312,7 +314,7 @@
   {
     "id": "F032",
     "entity": "Negosyo Center help",
-    "aliases": ["Negosyo Center", "DTI Negosyo", "business counseling"],
+    "aliases": ["Negosyo Center", "DTI Negosyo", "business counseling", "Negosyo Centre", "Negosyo Center Baguio", "Negosyo Center help"],
     "attribute": "eligibility",
     "value": "Any MSME may use a Negosyo Center, whether a sole proprietorship, partnership, corporation or cooperative.",
     "scope": "nationwide",
@@ -322,7 +324,7 @@
   {
     "id": "F033",
     "entity": "SB Corp RISE UP loans",
-    "aliases": ["SB Corp loan", "RISE UP loan", "Small Business Corporation loan"],
+    "aliases": ["SB Corp loan", "RISE UP loan", "Small Business Corporation loan", "RISE UP Multi-Purpose Loan", "SB Corp RISE UP"],
     "attribute": "fee",
     "value": "The RISE UP Micro and SME first-timer product tables list a 3% processing fee.",
     "scope": "nationwide",
@@ -332,7 +334,7 @@
   {
     "id": "F034",
     "entity": "SB Corp RISE UP loans",
-    "aliases": ["SB Corp loan", "RISE UP loan", "Small Business Corporation loan"],
+    "aliases": ["SB Corp loan", "RISE UP loan", "Small Business Corporation loan", "RISE UP Multi-Purpose Loan", "SB Corp RISE UP"],
     "attribute": "how_to_apply",
     "value": "Apply online at https://app.sbcorp.ph. Negosyo Centers can help applicants.",
     "scope": "nationwide",
@@ -342,7 +344,7 @@
   {
     "id": "F035",
     "entity": "SB Corp RISE UP loans",
-    "aliases": ["SB Corp loan", "RISE UP loan", "Small Business Corporation loan"],
+    "aliases": ["SB Corp loan", "RISE UP loan", "Small Business Corporation loan", "RISE UP Multi-Purpose Loan", "SB Corp RISE UP"],
     "attribute": "office",
     "value": "SB Corporation; inquiries at communicationsteam@sbcorp.gov.ph.",
     "scope": "nationwide",
@@ -352,7 +354,7 @@
   {
     "id": "F036",
     "entity": "SB Corp RISE UP loans",
-    "aliases": ["SB Corp loan", "RISE UP loan", "Small Business Corporation loan"],
+    "aliases": ["SB Corp loan", "RISE UP loan", "Small Business Corporation loan", "RISE UP Multi-Purpose Loan", "SB Corp RISE UP"],
     "attribute": "requirements",
     "value": ["Government-issued ID", "Barangay permit or certification for loans up to PHP 100,000, or BMBE Certificate or Mayor's Permit for larger micro loans", "photos of business operations and assets", "bank account details", "corporate documents if applicable"],
     "scope": "nationwide",
@@ -362,7 +364,7 @@
   {
     "id": "F037",
     "entity": "DOLE DILP",
-    "aliases": ["DOLE DILP", "Kabuhayan Program", "DOLE livelihood grant"],
+    "aliases": ["DOLE DILP", "Kabuhayan Program", "DOLE livelihood grant", "DILP", "Kabuhayan", "DOLE Kabuhayan", "DOLE livelihood program"],
     "attribute": "fee",
     "value": "Individual livelihood assistance is up to PHP 30,000; group micro up to PHP 250,000; group small up to PHP 500,000; group medium more than 50 members up to PHP 1,000,000.",
     "scope": "nationwide",
@@ -372,7 +374,7 @@
   {
     "id": "F038",
     "entity": "DOLE DILP",
-    "aliases": ["DOLE DILP", "Kabuhayan Program", "DOLE livelihood grant"],
+    "aliases": ["DOLE DILP", "Kabuhayan Program", "DOLE livelihood grant", "DILP", "Kabuhayan", "DOLE Kabuhayan", "DOLE livelihood program"],
     "attribute": "eligibility",
     "value": "Examples include self-employed workers with insufficient income, unpaid family workers, low-wage or displaced workers, marginalized farmers and fisherfolk, women, youth, persons with disabilities, senior citizens and Indigenous Peoples. 4Ps beneficiaries and government employees are not eligible under the regional guidance.",
     "scope": "CAR",
@@ -382,7 +384,7 @@
   {
     "id": "F039",
     "entity": "DOLE DILP",
-    "aliases": ["DOLE DILP", "Kabuhayan Program", "DOLE livelihood grant"],
+    "aliases": ["DOLE DILP", "Kabuhayan Program", "DOLE livelihood grant", "DILP", "Kabuhayan", "DOLE Kabuhayan", "DOLE livelihood program"],
     "attribute": "how_to_apply",
     "value": "Apply through a DOLE-accredited co-partner such as an LGU, PESO, cooperative or organization, which submits the proposal or business plan to DOLE.",
     "scope": "CAR",
@@ -392,7 +394,7 @@
   {
     "id": "F040",
     "entity": "DOLE DILP",
-    "aliases": ["DOLE DILP", "Kabuhayan Program", "DOLE livelihood grant"],
+    "aliases": ["DOLE DILP", "Kabuhayan Program", "DOLE livelihood grant", "DILP", "Kabuhayan", "DOLE Kabuhayan", "DOLE livelihood program"],
     "attribute": "office",
     "value": "DOLE Baguio-Benguet Field Office, DOLE-CAR New Building, Cabinet Hill, Baguio City; (074) 442-2447; car_baguiobenguet@dole.gov.ph.",
     "scope": "Baguio City",
@@ -402,7 +404,7 @@
   {
     "id": "F041",
     "entity": "DSWD Sustainable Livelihood Program",
-    "aliases": ["DSWD SLP", "Sustainable Livelihood Program", "DSWD livelihood"],
+    "aliases": ["DSWD SLP", "Sustainable Livelihood Program", "DSWD livelihood", "SLP", "DSWD livelihood program"],
     "attribute": "fee",
     "value": "Seed Capital Fund has been reported at up to PHP 15,000 per family.",
     "scope": "nationwide",
@@ -412,7 +414,7 @@
   {
     "id": "F042",
     "entity": "DSWD Sustainable Livelihood Program",
-    "aliases": ["DSWD SLP", "Sustainable Livelihood Program", "DSWD livelihood"],
+    "aliases": ["DSWD SLP", "Sustainable Livelihood Program", "DSWD livelihood", "SLP", "DSWD livelihood program"],
     "attribute": "eligibility",
     "value": "Members of poor, marginalized, vulnerable or disadvantaged households identified by DSWD, for example through household targeting or as 4Ps families.",
     "scope": "nationwide",
@@ -422,7 +424,7 @@
   {
     "id": "F043",
     "entity": "DSWD Sustainable Livelihood Program",
-    "aliases": ["DSWD SLP", "Sustainable Livelihood Program", "DSWD livelihood"],
+    "aliases": ["DSWD SLP", "Sustainable Livelihood Program", "DSWD livelihood", "SLP", "DSWD livelihood program"],
     "attribute": "how_to_apply",
     "value": "Apply through the city or municipal social welfare office or the DSWD field office. In Baguio, start with the City Social Welfare and Development Office.",
     "scope": "Baguio City",
@@ -432,7 +434,7 @@
   {
     "id": "F044",
     "entity": "TESDA scholarships",
-    "aliases": ["TESDA scholarship", "TESDA STEP", "TESDA TWSP"],
+    "aliases": ["TESDA scholarship", "TESDA STEP", "TESDA TWSP", "TESDA", "TESDA training", "TESDA PESFA", "TESDA scholarship program", "iskolarship sa TESDA"],
     "attribute": "fee",
     "value": "TESDA scholarships provide free technical-vocational training through TWSP, STEP or PESFA, with free training and assessment where the listed program provides it.",
     "scope": "nationwide",
@@ -442,7 +444,7 @@
   {
     "id": "F045",
     "entity": "TESDA scholarships",
-    "aliases": ["TESDA scholarship", "TESDA STEP", "TESDA TWSP"],
+    "aliases": ["TESDA scholarship", "TESDA STEP", "TESDA TWSP", "TESDA", "TESDA training", "TESDA PESFA", "TESDA scholarship program", "iskolarship sa TESDA"],
     "attribute": "how_to_apply",
     "value": "Apply through the online scholarship application at https://www.tesda.gov.ph/Barangay or contact a TESDA provincial office or training center.",
     "scope": "nationwide",
@@ -452,7 +454,7 @@
   {
     "id": "F046",
     "entity": "TESDA scholarships",
-    "aliases": ["TESDA scholarship", "TESDA STEP", "TESDA TWSP"],
+    "aliases": ["TESDA scholarship", "TESDA STEP", "TESDA TWSP", "TESDA", "TESDA training", "TESDA PESFA", "TESDA scholarship program", "iskolarship sa TESDA"],
     "attribute": "office",
     "value": "TESDA Benguet Provincial Office, Upper Wangal, La Trinidad, Benguet; (074) 619-7732; car.benguet@tesda.gov.ph.",
     "scope": "Benguet",
@@ -462,7 +464,7 @@
   {
     "id": "F047",
     "entity": "DOST SETUP",
-    "aliases": ["DOST SETUP", "SETUP funding", "Small Enterprise Technology Upgrading Program"],
+    "aliases": ["DOST SETUP", "SETUP funding", "Small Enterprise Technology Upgrading Program", "SETUP", "DOST assistance", "DOST equipment"],
     "attribute": "eligibility",
     "value": "MSMEs wholly owned by Filipino citizens that will upgrade their technology. Priority includes micro, small and medium enterprises.",
     "scope": "CAR",
@@ -472,7 +474,7 @@
   {
     "id": "F048",
     "entity": "DOST SETUP",
-    "aliases": ["DOST SETUP", "SETUP funding", "Small Enterprise Technology Upgrading Program"],
+    "aliases": ["DOST SETUP", "SETUP funding", "Small Enterprise Technology Upgrading Program", "SETUP", "DOST assistance", "DOST equipment"],
     "attribute": "how_to_apply",
     "value": "Send a letter of intent to the PSTO Baguio-Benguet. DOST conducts a Technology Needs Assessment, then the applicant submits SETUP Form 1 for approval.",
     "scope": "CAR",
@@ -482,7 +484,7 @@
   {
     "id": "F049",
     "entity": "DOST SETUP",
-    "aliases": ["DOST SETUP", "SETUP funding", "Small Enterprise Technology Upgrading Program"],
+    "aliases": ["DOST SETUP", "SETUP funding", "Small Enterprise Technology Upgrading Program", "SETUP", "DOST assistance", "DOST equipment"],
     "attribute": "requirements",
     "value": ["Letter of intent", "DOST Technology Needs Assessment Form 1", "SETUP proposal", "business permits and licenses", "DTI, SEC or CDA registration", "board resolution for corporations or cooperatives", "financial statements", "projected financial statements", "equipment specifications", "three supplier quotations per equipment"],
     "scope": "CAR",
@@ -492,7 +494,7 @@
   {
     "id": "F050",
     "entity": "DOST SETUP",
-    "aliases": ["DOST SETUP", "SETUP funding", "Small Enterprise Technology Upgrading Program"],
+    "aliases": ["DOST SETUP", "SETUP funding", "Small Enterprise Technology Upgrading Program", "SETUP", "DOST assistance", "DOST equipment"],
     "attribute": "office",
     "value": "DOST Provincial S&T Office - Benguet, Governor Pack Road, Baguio City; 0917-818-8175; pstc-benguet@car.dost.gov.ph.",
     "scope": "CAR",
@@ -502,7 +504,7 @@
   {
     "id": "F051",
     "entity": "FDA License to Operate",
-    "aliases": ["FDA LTO", "food License to Operate", "LTO food manufacturing"],
+    "aliases": ["FDA LTO", "food License to Operate", "LTO food manufacturing", "FDA license", "License to Operate", "LTO", "FDA permit", "lisensya sa FDA"],
     "attribute": "eligibility",
     "value": "Food manufacturers, repackers, toll manufacturers, distributors, importers, exporters, traders owning a brand, wholesalers and general-public retailers may need an LTO.",
     "scope": "nationwide",
@@ -512,7 +514,7 @@
   {
     "id": "F052",
     "entity": "FDA License to Operate",
-    "aliases": ["FDA LTO", "food License to Operate", "LTO food manufacturing"],
+    "aliases": ["FDA LTO", "food License to Operate", "LTO food manufacturing", "FDA license", "License to Operate", "LTO", "FDA permit", "lisensya sa FDA"],
     "attribute": "fee",
     "value": "For food manufacturers and traders with capital of PHP 250,000 and below, the initial 2-year fee is PHP 1,010 and renewal 5-year fee is PHP 2,525.",
     "scope": "nationwide",
@@ -522,7 +524,7 @@
   {
     "id": "F053",
     "entity": "FDA License to Operate",
-    "aliases": ["FDA LTO", "food License to Operate", "LTO food manufacturing"],
+    "aliases": ["FDA LTO", "food License to Operate", "LTO food manufacturing", "FDA license", "License to Operate", "LTO", "FDA permit", "lisensya sa FDA"],
     "attribute": "validity",
     "value": "An initial LTO is valid for 2 years; a renewed LTO is valid for 5 years. Renewal must be filed within 90 days before expiry.",
     "scope": "nationwide",
@@ -532,7 +534,7 @@
   {
     "id": "F054",
     "entity": "FDA License to Operate",
-    "aliases": ["FDA LTO", "food License to Operate", "LTO food manufacturing"],
+    "aliases": ["FDA LTO", "food License to Operate", "LTO food manufacturing", "FDA license", "License to Operate", "LTO", "FDA permit", "lisensya sa FDA"],
     "attribute": "requirements",
     "value": ["Online application form", "location plan and GPS coordinates", "name of Qualified Person", "DTI, SEC or CDA proof of registration", "business permit if the address differs", "latest financial statement for proof of capital"],
     "scope": "nationwide",
@@ -542,7 +544,7 @@
   {
     "id": "F055",
     "entity": "SSS employer registration",
-    "aliases": ["SSS employer", "SSS registration", "register SSS employees"],
+    "aliases": ["SSS employer", "SSS registration", "register SSS employees", "SSS", "SSS employer number", "SSS R-1"],
     "attribute": "how_to_apply",
     "value": "Register through the Central Business Portal, My.SSS online or an SSS branch.",
     "scope": "nationwide",
@@ -552,7 +554,7 @@
   {
     "id": "F056",
     "entity": "SSS employer registration",
-    "aliases": ["SSS employer", "SSS registration", "register SSS employees"],
+    "aliases": ["SSS employer", "SSS registration", "register SSS employees", "SSS", "SSS employer number", "SSS R-1"],
     "attribute": "processing_time",
     "value": "Report new employees to SSS within 30 days from their hiring date.",
     "scope": "nationwide",
@@ -562,7 +564,7 @@
   {
     "id": "F057",
     "entity": "SSS employer registration",
-    "aliases": ["SSS employer", "SSS registration", "register SSS employees"],
+    "aliases": ["SSS employer", "SSS registration", "register SSS employees", "SSS", "SSS employer number", "SSS R-1"],
     "attribute": "penalty",
     "value": "Late SSS contributions are charged a 2% penalty per month until paid.",
     "scope": "nationwide",
@@ -572,7 +574,7 @@
   {
     "id": "F058",
     "entity": "PhilHealth employer registration",
-    "aliases": ["PhilHealth employer", "PhilHealth registration", "register PhilHealth employees"],
+    "aliases": ["PhilHealth employer", "PhilHealth registration", "register PhilHealth employees", "PhilHealth", "PhilHealth employer number", "PhilHealth ER2"],
     "attribute": "requirements",
     "value": "Private-sector workers with an employer-employee relationship are covered. The member submits a PhilHealth Member Registration Form.",
     "scope": "nationwide",
@@ -582,7 +584,7 @@
   {
     "id": "F059",
     "entity": "PhilHealth employer registration",
-    "aliases": ["PhilHealth employer", "PhilHealth registration", "register PhilHealth employees"],
+    "aliases": ["PhilHealth employer", "PhilHealth registration", "register PhilHealth employees", "PhilHealth", "PhilHealth employer number", "PhilHealth ER2"],
     "attribute": "how_to_apply",
     "value": "Ask PhilHealth or register through the Central Business Portal at https://business.gov.ph.",
     "scope": "nationwide",
@@ -592,7 +594,7 @@
   {
     "id": "F060",
     "entity": "Pag-IBIG employer registration",
-    "aliases": ["Pag-IBIG employer", "Pag-IBIG registration", "register Pag-IBIG employees"],
+    "aliases": ["Pag-IBIG employer", "Pag-IBIG registration", "register Pag-IBIG employees", "Pag-IBIG", "pagibig", "HDMF", "Pag-IBIG employer number"],
     "attribute": "requirements",
     "value": ["Duly accomplished Employer's Data Form", "certified true copy of DTI certificate for sole proprietorship", "SEC certificate and approved Articles and By-laws for partnership or corporation", "CDA certificate and approved Articles of Cooperation for cooperative"],
     "scope": "nationwide",
@@ -602,7 +604,7 @@
   {
     "id": "F061",
     "entity": "Pag-IBIG employer registration",
-    "aliases": ["Pag-IBIG employer", "Pag-IBIG registration", "register Pag-IBIG employees"],
+    "aliases": ["Pag-IBIG employer", "Pag-IBIG registration", "register Pag-IBIG employees", "Pag-IBIG", "pagibig", "HDMF", "Pag-IBIG employer number"],
     "attribute": "fee",
     "value": "Since February 2024, regular monthly Pag-IBIG contribution is PHP 400: PHP 200 from the employee and PHP 200 from the employer.",
     "scope": "nationwide",
@@ -612,7 +614,7 @@
   {
     "id": "F062",
     "entity": "Pag-IBIG employer registration",
-    "aliases": ["Pag-IBIG employer", "Pag-IBIG registration", "register Pag-IBIG employees"],
+    "aliases": ["Pag-IBIG employer", "Pag-IBIG registration", "register Pag-IBIG employees", "Pag-IBIG", "pagibig", "HDMF", "Pag-IBIG employer number"],
     "attribute": "office",
     "value": "Pag-IBIG Fund; 8-724-4244 (8-Pag-IBIG); contactus@pagibigfund.gov.ph.",
     "scope": "nationwide",
@@ -622,7 +624,7 @@
   {
     "id": "F063",
     "entity": "CAR minimum wage",
-    "aliases": ["minimum wage Baguio", "Cordillera minimum wage", "CAR wage"],
+    "aliases": ["minimum wage Baguio", "Cordillera minimum wage", "CAR wage", "minimum wage", "daily minimum wage", "wage order", "sahod"],
     "attribute": "fee",
     "value": "PHP 505.00 per day for private-sector workers under Wage Order No. CAR-24, effective December 30, 2025.",
     "scope": "CAR",
@@ -632,7 +634,7 @@
   {
     "id": "F064",
     "entity": "CAR minimum wage",
-    "aliases": ["minimum wage Baguio", "Cordillera minimum wage", "CAR wage"],
+    "aliases": ["minimum wage Baguio", "Cordillera minimum wage", "CAR wage", "minimum wage", "daily minimum wage", "wage order", "sahod"],
     "attribute": "office",
     "value": "Check the National Wages and Productivity Commission at https://nwpc.dole.gov.ph/ for the current wage order.",
     "scope": "CAR",
@@ -642,7 +644,7 @@
   {
     "id": "F065",
     "entity": "PWD discount",
-    "aliases": ["PWD discount", "persons with disability discount", "PWD VAT exemption"],
+    "aliases": ["PWD discount", "persons with disability discount", "PWD VAT exemption", "PWD", "disability discount", "discount sa PWD"],
     "attribute": "fee",
     "value": "Persons with disabilities get at least a 20% discount and VAT exemption, if applicable.",
     "scope": "nationwide",
@@ -652,7 +654,7 @@
   {
     "id": "F066",
     "entity": "PWD discount",
-    "aliases": ["PWD discount", "persons with disability discount", "PWD VAT exemption"],
+    "aliases": ["PWD discount", "persons with disability discount", "PWD VAT exemption", "PWD", "disability discount", "discount sa PWD"],
     "attribute": "requirements",
     "value": ["A PWD ID issued by the city or municipal mayor or barangay captain", "the PWD's passport", "or a transportation discount ID from the national council"],
     "scope": "nationwide",
@@ -662,7 +664,7 @@
   {
     "id": "F067",
     "entity": "senior citizen discount",
-    "aliases": ["senior citizen discount", "senior discount", "senior VAT exemption"],
+    "aliases": ["senior citizen discount", "senior discount", "senior VAT exemption", "senior citizen", "discount sa senior", "senior citizens discount"],
     "attribute": "fee",
     "value": "Resident Filipino citizens aged 60 or older get a 20% discount and VAT exemption, if applicable.",
     "scope": "nationwide",
@@ -672,7 +674,7 @@
   {
     "id": "F068",
     "entity": "senior citizen discount",
-    "aliases": ["senior citizen discount", "senior discount", "senior VAT exemption"],
+    "aliases": ["senior citizen discount", "senior discount", "senior VAT exemption", "senior citizen", "discount sa senior", "senior citizens discount"],
     "attribute": "eligibility",
     "value": "The person must be a resident Filipino citizen aged 60 or older.",
     "scope": "nationwide",
@@ -682,7 +684,7 @@
   {
     "id": "F069",
     "entity": "senior citizen discount",
-    "aliases": ["senior citizen discount", "senior discount", "senior VAT exemption"],
+    "aliases": ["senior citizen discount", "senior discount", "senior VAT exemption", "senior citizen", "discount sa senior", "senior citizens discount"],
     "attribute": "requirements",
     "value": ["OSCA ID honored nationwide", "passport", "or other documents proving Filipino citizenship and age 60+"],
     "scope": "nationwide",
@@ -692,7 +694,7 @@
   {
     "id": "F070",
     "entity": "senior citizen discount",
-    "aliases": ["senior citizen discount", "senior discount", "senior VAT exemption"],
+    "aliases": ["senior citizen discount", "senior discount", "senior VAT exemption", "senior citizen", "discount sa senior", "senior citizens discount"],
     "attribute": "office",
     "value": "National Commission of Senior Citizens; (02) 8567-5646; contact@ncsc.gov.ph.",
     "scope": "nationwide",
@@ -702,7 +704,7 @@
   {
     "id": "F071",
     "entity": "OWWA reintegration",
-    "aliases": ["OWWA reintegration", "Balik-Pinas Balik-Hanapbuhay", "returning OFW livelihood"],
+    "aliases": ["OWWA reintegration", "Balik-Pinas Balik-Hanapbuhay", "returning OFW livelihood", "OWWA", "Balik Pinas", "OFW livelihood", "OFW business help"],
     "attribute": "fee",
     "value": "The OWWA livelihood package provides PHP 20,000 cash assistance for start-up or additional livelihood capital.",
     "scope": "nationwide",
@@ -712,7 +714,7 @@
   {
     "id": "F072",
     "entity": "OWWA reintegration",
-    "aliases": ["OWWA reintegration", "Balik-Pinas Balik-Hanapbuhay", "returning OFW livelihood"],
+    "aliases": ["OWWA reintegration", "Balik-Pinas Balik-Hanapbuhay", "returning OFW livelihood", "OWWA", "Balik Pinas", "OFW livelihood", "OFW business help"],
     "attribute": "eligibility",
     "value": "Returning OFWs who are OWWA members.",
     "scope": "nationwide",
@@ -722,7 +724,7 @@
   {
     "id": "F073",
     "entity": "OWWA reintegration",
-    "aliases": ["OWWA reintegration", "Balik-Pinas Balik-Hanapbuhay", "returning OFW livelihood"],
+    "aliases": ["OWWA reintegration", "Balik-Pinas Balik-Hanapbuhay", "returning OFW livelihood", "OWWA", "Balik Pinas", "OFW livelihood", "OFW business help"],
     "attribute": "office",
     "value": "OWWA Regional Welfare Office - Cordillera, 2nd Floor, Gestdan Centrum Building, 80 Bokawkan Road corner P. Burgos St., Baguio City 2600; Reintegration Unit 0917-320-1091; hotline 1348.",
     "scope": "Baguio City",
@@ -732,7 +734,7 @@
   {
     "id": "F074",
     "entity": "DTI Kapatid Mentor ME",
-    "aliases": ["KMME", "Kapatid Mentor ME", "DTI mentoring"],
+    "aliases": ["KMME", "Kapatid Mentor ME", "DTI mentoring", "Kapatid Mentor", "KMME program", "DTI mentorship"],
     "attribute": "eligibility",
     "value": "Applicants must be at least 18, Filipino residents, owners, co-owners or partners of a registered business operating at least 1 year, with employees or a managed team.",
     "scope": "nationwide",
@@ -742,7 +744,7 @@
   {
     "id": "F075",
     "entity": "DTI Kapatid Mentor ME",
-    "aliases": ["KMME", "Kapatid Mentor ME", "DTI mentoring"],
+    "aliases": ["KMME", "Kapatid Mentor ME", "DTI mentoring", "Kapatid Mentor", "KMME program", "DTI mentorship"],
     "attribute": "how_to_apply",
     "value": "Apply through the nearest Negosyo Center or DTI office.",
     "scope": "nationwide",
@@ -752,7 +754,7 @@
   {
     "id": "F076",
     "entity": "DTI Kapatid Mentor ME",
-    "aliases": ["KMME", "Kapatid Mentor ME", "DTI mentoring"],
+    "aliases": ["KMME", "Kapatid Mentor ME", "DTI mentoring", "Kapatid Mentor", "KMME program", "DTI mentorship"],
     "attribute": "fee",
     "value": "The program is free.",
     "scope": "nationwide",
@@ -762,7 +764,7 @@
   {
     "id": "F077",
     "entity": "DTI OTOP Next Gen",
-    "aliases": ["OTOP Next Gen", "One Town One Product", "OTOP Philippines"],
+    "aliases": ["OTOP Next Gen", "One Town One Product", "OTOP Philippines", "OTOP", "OTOP program"],
     "attribute": "eligibility",
     "value": "The business must have been running for at least 1 year and have a viable product.",
     "scope": "CAR",
@@ -772,7 +774,7 @@
   {
     "id": "F078",
     "entity": "DTI OTOP Next Gen",
-    "aliases": ["OTOP Next Gen", "One Town One Product", "OTOP Philippines"],
+    "aliases": ["OTOP Next Gen", "One Town One Product", "OTOP Philippines", "OTOP", "OTOP program"],
     "attribute": "how_to_apply",
     "value": "Businesses in Baguio City and Benguet apply through the DTI Benguet Provincial Office or a Negosyo Center.",
     "scope": "CAR",
@@ -782,11 +784,176 @@
   {
     "id": "F079",
     "entity": "DTI OTOP Next Gen",
-    "aliases": ["OTOP Next Gen", "One Town One Product", "OTOP Philippines"],
+    "aliases": ["OTOP Next Gen", "One Town One Product", "OTOP Philippines", "OTOP", "OTOP program"],
     "attribute": "office",
     "value": "DTI Benguet Provincial Office or a local Negosyo Center.",
     "scope": "CAR",
     "source_id": "K354",
     "checked": "2026-11-23"
+  },
+  {
+    "id": "F080",
+    "entity": "municipal business permit",
+    "aliases": ["municipal business permit", "municipal permit", "municipal Mayor's Permit", "town business permit", "BPLO permit", "permit sa munisipyo", "munisipyo business permit"],
+    "attribute": "office",
+    "covered": false,
+    "value": "the municipal hall of the town where the business is located",
+    "scope": "Benguet",
+    "source_id": "K197",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F081",
+    "entity": "DTI business name registration",
+    "aliases": ["DTI business name", "business name registration", "DTI registration", "BNRS", "business name", "register a business name", "business name with DTI", "DTI business name certificate", "bussiness name registration", "pangalan ng negosyo", "rehistro ng pangalan ng negosyo"],
+    "attribute": "penalty",
+    "value": "A business name not renewed within the 90-calendar-day regular renewal period may still be renewed within the next 90 calendar days, with a 50% surcharge on the registration fee. A business name not renewed within that grace period is cancelled.",
+    "scope": "nationwide",
+    "source_id": "K008",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F082",
+    "entity": "FDA License to Operate",
+    "aliases": ["FDA LTO", "food License to Operate", "LTO food manufacturing", "FDA license", "License to Operate", "LTO", "FDA permit", "lisensya sa FDA"],
+    "attribute": "penalty",
+    "value": "A renewal filed after the expiry date is charged a surcharge of twice the renewal fee plus 10% per month, up to 120 days. After 120 days the LTO is considered expired, and a new initial application plus the penalties is required.",
+    "scope": "nationwide",
+    "source_id": "K169",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F083",
+    "entity": "FDA License to Operate",
+    "aliases": ["FDA LTO", "food License to Operate", "LTO food manufacturing", "FDA license", "License to Operate", "LTO", "FDA permit", "lisensya sa FDA"],
+    "attribute": "processing_time",
+    "value": "the FDA, whose Citizen's Charter gives the processing time for each LTO type (fdac@fda.gov.ph)",
+    "covered": false,
+    "scope": "nationwide",
+    "source_id": "K334",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F084",
+    "entity": "Pag-IBIG employer registration",
+    "aliases": ["Pag-IBIG employer", "Pag-IBIG registration", "register Pag-IBIG employees", "Pag-IBIG", "pagibig", "HDMF", "Pag-IBIG employer number"],
+    "attribute": "penalty",
+    "value": "An employer that pays or remits late is charged a penalty of 1/10 of 1% of the amount due for each day of delay, from the day after the due date until it is fully paid. An employer that deducted contributions but did not remit them also owes the dividends they would have earned.",
+    "scope": "nationwide",
+    "source_id": "K375",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F085",
+    "entity": "BMBE certificate",
+    "aliases": ["BMBE", "Barangay Micro Business Enterprise", "BMBE Certificate of Authority", "BMBE registration", "BMBE application", "micro business enterprise"],
+    "attribute": "processing_time",
+    "value": "DTI issues the BMBE Certificate of Authority within 15 working days.",
+    "scope": "nationwide",
+    "source_id": "K090",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F086",
+    "entity": "Mayor's Permit",
+    "aliases": ["business permit", "Mayor's Permit", "permit to operate", "mayors permit", "mayor permit", "business licence", "business license", "buisness permit", "bussiness permit", "Baguio business permit", "permit sa negosyo", "permit ng negosyo", "BPLD"],
+    "attribute": "processing_time",
+    "value": "The Permits and Licensing Division has said processing takes about 20 minutes for new applications and about 10 minutes for renewals when the requirements are complete.",
+    "scope": "Baguio City",
+    "source_id": "K051",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F087",
+    "entity": "La Trinidad business permit",
+    "aliases": ["La Trinidad Mayor's Permit", "La Trinidad business permit", "LT BPLS", "business permit in La Trinidad", "La Trinidad permit", "permit sa La Trinidad"],
+    "attribute": "processing_time",
+    "value": "About 50 minutes if the documents are complete.",
+    "scope": "La Trinidad",
+    "source_id": "K358",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F088",
+    "entity": "municipal business permit",
+    "aliases": ["municipal business permit", "municipal permit", "municipal Mayor's Permit", "town business permit", "BPLO permit", "permit sa munisipyo", "munisipyo business permit"],
+    "attribute": "processing_time",
+    "value": "the Business Permits and Licensing Office of the town where the business is located, because each Benguet municipality has its own revenue code and deadlines",
+    "covered": false,
+    "scope": "Benguet",
+    "source_id": "K055",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F089",
+    "entity": "FDA Certificate of Product Registration",
+    "aliases": ["FDA CPR", "CPR", "Certificate of Product Registration", "FDA product registration", "product registration"],
+    "attribute": "fee",
+    "value": "the FDA: the E-Registration system computes the fee from the product type and the validity applied for (2 to 5 years), so the knowledge base has no amount",
+    "covered": false,
+    "scope": "nationwide",
+    "source_id": "K170",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F090",
+    "entity": "FDA Certificate of Product Registration",
+    "aliases": ["FDA CPR", "CPR", "Certificate of Product Registration", "FDA product registration", "product registration"],
+    "attribute": "validity",
+    "value": "The validity applied for is 2 to 5 years.",
+    "scope": "nationwide",
+    "source_id": "K170",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F091",
+    "entity": "FDA Certificate of Product Registration",
+    "aliases": ["FDA CPR", "CPR", "Certificate of Product Registration", "FDA product registration", "product registration"],
+    "attribute": "processing_time",
+    "value": "Processing takes about 20 working days.",
+    "scope": "nationwide",
+    "source_id": "K170",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F093",
+    "entity": "DTI Trustmark",
+    "aliases": ["DTI Trustmark", "Trustmark", "trustmark seal", "DTI Trustmark seal"],
+    "attribute": "fee",
+    "value": "Total cost: micro business (assets up to PHP 3 million) PHP 130 (DTI waives the application fee; PHP 100 web administration fee plus PHP 30 documentary stamp); small business PHP 630 in total; medium business PHP 1,130 in total.",
+    "scope": "nationwide",
+    "source_id": "K314",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F094",
+    "entity": "DTI Trustmark",
+    "aliases": ["DTI Trustmark", "Trustmark", "trustmark seal", "DTI Trustmark seal"],
+    "attribute": "validity",
+    "value": "Valid for 1 year; renew 3 months to 30 days before expiry.",
+    "scope": "nationwide",
+    "source_id": "K314",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F095",
+    "entity": "DTI Trustmark",
+    "aliases": ["DTI Trustmark", "Trustmark", "trustmark seal", "DTI Trustmark seal"],
+    "attribute": "processing_time",
+    "value": "Processed in 7 working days.",
+    "scope": "nationwide",
+    "source_id": "K314",
+    "checked": "2026-12-03"
+  },
+  {
+    "id": "F096",
+    "entity": "health certificate for food handlers",
+    "aliases": ["health certificate", "food handler's certificate", "health card", "food handlers certificate"],
+    "attribute": "validity",
+    "value": "the Baguio City Health Services Office, which issues health certificates; no official page we could read gives the validity period",
+    "covered": false,
+    "scope": "Baguio City",
+    "source_id": "K206",
+    "checked": "2026-12-03"
   }
 ]
