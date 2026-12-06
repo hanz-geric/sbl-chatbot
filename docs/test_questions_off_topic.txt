@@ -463,3 +463,77 @@ is there a pharmacy near me
 any grocery store nearby
 where is the nearest atm
 pinakamalapit na tindahan
+# Everyday questions that carry one business word (everyday-question sweep, 2026-12-03). Left out
+# as borderline and still answered: the price of rice today (DTI SRP), a fishing license, a TIN for
+# a first job, where to sell old clothes, and the TESDA scholarship, course and certificate questions.
+business class ticket price to cebu
+what is the best business school in the philippines
+best business course in college
+business news today
+what is a business day in the bank
+who owns the biggest business in the philippines
+what businesses are open on christmas day
+how to get a building permit for my house
+travel permit to go to sagada
+permit to carry firearms
+learner's permit requirements
+how to get a student permit for driving
+do I need a permit to hike mount pulag
+how to get a work permit to work in canada
+fishing permit for leisure
+how to get a PRC license for nurses
+how to renew my professional license
+pet license in baguio
+license to own a gun
+how to do sim card registration
+sim registration deadline
+how to register my sim
+how to register for the national id
+how to register a birth late
+late registration of birth certificate
+how to register for college enrollment
+how to register for a marathon in baguio
+how to register my dog
+how to register for gcash
+how to register my motorcycle
+how to register for the panagbenga parade
+requirements for college admission
+requirements for nbi clearance
+requirements for baptism
+what are the requirements to become a police officer
+requirements for a senior citizen id
+requirements for PWD id
+requirements for a barangay id for students
+requirements to be a call center agent
+best ukay ukay in baguio
+best pasalubong shop in baguio
+where to buy groceries in baguio
+open pharmacy at night in baguio
+best barbershop in baguio
+best salon in baguio for haircut
+best bakery in baguio
+best homestay in baguio
+what store sells school supplies
+what food is baguio famous for
+price of iphone 15 in the philippines
+when is the sale at SM
+how to read a nutrition label
+where can I print my documents
+how to file a complaint against my landlord
+how to apply for a personal loan
+how to apply for a car loan
+how to get a student loan
+best gym training in baguio
+online training for call center
+how to get a training certificate for first aid
+how to get a certificate of indigency
+how to get a barangay certificate of residency
+fire in baguio today
+emergency hotline in baguio
+what is the stock market
+how to invest in the stock market
+how to get my pag-ibig mp2 savings
+how to market myself in a job interview
+paano mag apply ng personal loan
+saan pwede magpa repair ng cellphone
+paano magparehistro ng sim

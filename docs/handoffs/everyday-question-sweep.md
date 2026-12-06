@@ -1,6 +1,6 @@
-# Hand-off (open): everyday questions with one business word are still answered
+# Hand-off (done): everyday questions with one business word are still answered
 
-Found in a sweep after the nearest-business fix · 2026-12-03 · not fixed yet
+Found in a sweep after the nearest-business fix · 2026-12-03 · fixed 2026-12-06 on `try-all`
 
 ## What was wrong
 
@@ -48,3 +48,12 @@ Borderline, to decide rather than count as misses: what is the price of rice tod
 - Add the sweep's off-topic questions to `docs/test_questions_off_topic.txt`.
 - Add a control set to `docs/test_questions_business.txt`: about 80 business questions that use the same trap words (business permit for a bakery, how to get a loan for my bakery, where can I buy official receipts for my business, can I use the PWD ID discount for my customers, how many business days to process DTI registration, and so on).
 - `pytest` passes, with no question from the business files or the project's expected sets turned away.
+
+## What was done (2026-12-06)
+
+- `EVERYDAY_ERRANDS` in `rag-service/answer.py` holds the sweep's personal permits, IDs, school and job errands, personal money, everyday words and places to shop. `is_off_topic()` checks it right after `PERSONAL_ERRANDS`, before `BUSINESS_WORDS`, and skips it when `RUNS_A_BUSINESS` matches (business, sell, customers, employees, my store or products, starting or opening one, an agency such as DTI, BIR or FDA).
+- The everyday uses of "business" (business class, school, course, news, "what is a business day", "who owns", "businesses open on") are in `PERSONAL_ERRANDS`.
+- "supplier" joined `BUSINESS_VOCABULARY`, so a complaint against a supplier is answered.
+- 70 of the 78 misses are in `docs/test_questions_off_topic.txt`. The eight borderline ones above are left out and still answered.
+- 80 business questions with the same trap words are in `docs/test_questions_business.txt`, and none is turned away.
+- `pytest`: 1573 passed.

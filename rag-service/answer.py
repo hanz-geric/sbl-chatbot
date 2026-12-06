@@ -273,6 +273,10 @@ PERSONAL_ERRANDS = re.compile(
     r".*(?:\bas an? (?:employee|member)\b|\bfor my (?:mom|mother|dad|father|lola|lolo|wife|husband|child|son|daughter|family|nanay|tatay)\b"
     r"|\bmy (?:sss|philhealth|pag-?ibig) (?:contributions?|card|number|benefits?|loan|account)\b)"
     r"|\brecommend (?:a |me a |me |some )?(?:book|movie|song|show|series|game|anime)"
+    # "Business" in its everyday sense (everyday-question sweep). These are here, not in
+    # EVERYDAY_ERRANDS, because "business" is a word that makes RUNS_A_BUSINESS step aside.
+    r"|\bbusiness class\b|\bbusiness (?:school|course|news)\b|\bwhat is a business day\b"
+    r"|\bwho owns\b|\bbusinesses (?:are )?open (?:on|during)\b"
     # A shop or business near the person asking is a place to go, not a business question (found in
     # the browser: "what is the nearest business near me, I live in baguio" was given the steps to
     # start a business). An agency's office or branch is still answered, from the office facts, and
@@ -286,6 +290,46 @@ PERSONAL_ERRANDS = re.compile(
     r"|\b(?:business(?:es)?|stores?|shops?|malls?|markets?|supermarkets?|grocer(?:y|ies)|pharmac(?:y|ies)|banks?"
     r"|atms?|gas stations?|tindahan|palengke)\s+(?:\w+\s+)?(?:near me|near my|nearby|around here"
     r"|malapit sa (?:akin|amin|bahay)))",
+    re.IGNORECASE,
+)
+
+# An everyday errand, document or place that carries one business word (found in the 2026-12-03
+# everyday-question sweep: 78 of 227 such questions were answered from a page, as "how to do sim card
+# registration" or "best bakery in baguio"). Checked before BUSINESS_WORDS, which would keep
+# "permit", "registration" or "requirements", and skipped when RUNS_A_BUSINESS matches, so
+# "permit to sell food at a concert" and "business permit for a bakery" are still answered.
+EVERYDAY_ERRANDS = re.compile(
+    # Personal permits and licenses.
+    r"\bfor (?:my|our) (?:house|home)\b|\btravel permit\b|\bguns?\b|\bfirearms?\b|\blearner'?s? permit\b"
+    r"|\bstudent permit\b|\bfor driving\b|\bhik(?:e|ing)\b|\bclimb(?:ing)?\b|\bwork permit to work\b"
+    r"|\bto work (?:in|abroad)\b|\bleisure\b|\bprc\b|\bnurses?\b|\bprofessional licen[sc]e\b|\bboard exam"
+    r"|\bpets?\b|\bdogs?\b|\bcats?\b"
+    # Personal IDs and civil records.
+    r"|\bsim\b|\bsim card\b|\bnational id\b|\bbirth\b|\bnbi clearance\b|\bbaptism\b|\bbinyag\b"
+    r"|\b(?:pwd|senior citizen|barangay|student|school)\s+id\b|\bindigency\b|\bresidency\b"
+    # School, jobs, joining up, and events.
+    r"|\bcollege\b|\badmission\b|\benrollment\b|\bpolice officer\b|\bcall cent(?:er|re)\b|\bfirst aid\b"
+    r"|\bgym\b|\bmarathon\b|\bparade\b|\bmarket myself\b|\bjob interview\b"
+    # Personal accounts, money and things.
+    r"|\bgcash\b|\bmotorcycle\b|\b(?:personal|car|student|salary|auto)\s+loan\b|\bstock market\b"
+    r"|\binvest in (?:the )?stocks?\b|\bmp2\b|\biphone\b|\bsamsung\b|\bsale at\b|\blandlord\b"
+    r"|\bread (?:a |the )?(?:nutrition|food) label\b|\bprint (?:my|a) (?:documents?|photos?|pictures?|resume)\b"
+    r"|\b(?:magpa ?repair|magpagawa|pagawa) ng\b|\b(?:repair|fix) (?:my|ng) (?:cellphone|phone|laptop)\b"
+    r"|\bfire (?:in|at|sa)\b|\bemergency (?:hotline|number)\b"
+    # Places to shop or go, and what a place is known for.
+    r"|\b(?:best|good|nice|cheap|affordable|masarap|magandang)\s+(?:\w+\s+){0,2}?(?:ukay|pasalubong|bakery|bakeries"
+    r"|salons?|barbershops?|homestays?|grocer(?:y|ies)|pharmac(?:y|ies)|shops?|stores?)\b"
+    r"|\bwhere (?:to|can i|do i) buy\b|\bbuy groceries\b|\bopen pharmac(?:y|ies)\b|\bpharmac(?:y|ies) (?:open|at night)\b"
+    r"|\bwhat (?:store|shop)s? sells?\b|\bfamous for\b",
+    re.IGNORECASE,
+)
+# The person asking runs, starts or sells through a business, so the errand words are about it.
+RUNS_A_BUSINESS = re.compile(
+    r"\bbusiness(?:es)?\b|\bnegosyo\b|\bsell(?:ing)?\b|\bmagbenta\b|\bcustomers?\b|\bemployees?\b|\bemployer\b"
+    r"|\bworkers\b|\bstaff\b|\bfood handlers\b|\bwholesale\b|\bsuppliers?\b|\bself-?employed\b|\bfranchis"
+    r"|\bcooperative\b|\bto operate\b|\boperate an?\b|\b(?:start|starting|open|opening|run|running)\s+(?:an?|my|our)\b"
+    r"|\b(?:my|our|aking|aming)\s+(?:\w+\s+){0,2}?(?:store|shop|stall|bakery|salon|barbershop|eatery|homestay|farm"
+    r"|products?|cart|tindahan)\b|\b(?:dti|bir|sec|fda|dot|cda|dole|bplo|bpld|pld)\b",
     re.IGNORECASE,
 )
 
@@ -303,7 +347,7 @@ BUSINESS_VOCABULARY = set("""
     employer employee empleyado manggagawa trabahador worker hire hiring loan utang pautang hiram hiramin
     humiram grant ayuda livelihood kabuhayan hanapbuhay startup enterprise msme market palengke franchise
     cooperative kooperatiba coop proprietor proprietorship partnership corporation corp invoice resibo
-    receipt sales bookkeeping books accounting trademark brand label packaging export import mentor
+    receipt sales supplier suppliers bookkeeping books accounting trademark brand label packaging export import mentor
     training scholarship skills certificate certification assessment contribution remit remittance wage
     sahod salary minimum 13th overtime capital clearance inspection sanitary fire occupancy zoning
     kapatid otop tupad pesfa bmbe slp kmme sss philhealth pag ibig hdmf tesda dti bir sec cda dole dost
@@ -402,6 +446,8 @@ def about_doing_business(question):
 def is_off_topic(question, best_distance):
     text = question.lower()
     if PERSONAL_ERRANDS.search(text):
+        return True
+    if EVERYDAY_ERRANDS.search(text) and not RUNS_A_BUSINESS.search(text):
         return True
     # Wording about doing business keeps a question on topic even when it also carries an
     # off-topic word, as in "What permits do tourist spots need?".
