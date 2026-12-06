@@ -1,6 +1,6 @@
 # Growing facts.json: thin attributes and the words people use
 
-2026-12-03. Branch `claude/grow-facts-5ae609`. No code was changed; only
+2026-12-03. Branch `grow-facts`. No code was changed; only
 `rag-service/data/facts.json`.
 
 ## Before and after

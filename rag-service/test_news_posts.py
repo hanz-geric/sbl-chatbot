@@ -77,7 +77,8 @@ def test_a_page_whose_address_is_not_its_title_is_kept():
 
 
 def test_a_pdf_or_upload_is_kept():
-    brochure = chunk("S7", "draft brochure_KAYA", "Magkano ang maaaring hiramin? Up to PHP 300,000.",
+    # A PDF with a real heading; a file-name title is #109's rule (test_leaflets.py), not this one.
+    brochure = chunk("S7", "KAYA Loan Program > Magkano ang maaaring hiramin", "Up to PHP 300,000.",
                      "https://acpc.gov.ph/wp-content/uploads/KAYA-brochure-Nov2026.pdf")
 
     assert indexed_ids([brochure]) == ["S7"]

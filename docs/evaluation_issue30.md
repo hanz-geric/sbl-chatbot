@@ -4,7 +4,7 @@
 **System:** gemma3:4b answers, llama3.2:3b router, all-MiniLM-L6-v2 embeddings, Chroma.
 **Knowledge base:** 1,397 passages (283 hand-checked + 1,114 extracted) in the first two runs; 1,398 after the passage fixes (K196 added).
 **Questions:** the original 60 (T01–T50, H01–H10) and the 20 from v5 (V01–V20).
-**Scoring:** the same 1–5 rubric as v1–v5. One rater (Claude). Answers are in `docs/evaluation_issue30_baseline_results.md` (baseline) and `docs/evaluation_issue30_results.md` (#30) and `docs/evaluation_issue30_passages_results.md` (#30 + passage fixes). Scores and notes are in `docs/scores_issue30.csv`.
+**Scoring:** the same 1–5 rubric as v1–v5. One rater (an AI model). Answers are in `docs/evaluation_issue30_baseline_results.md` (baseline) and `docs/evaluation_issue30_results.md` (#30) and `docs/evaluation_issue30_passages_results.md` (#30 + passage fixes). Scores and notes are in `docs/scores_issue30.csv`.
 
 ## What changed
 

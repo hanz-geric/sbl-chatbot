@@ -4,7 +4,7 @@
 **System:** gemma3:4b answers, llama3.2:3b router, all-MiniLM-L6-v2 embeddings, Chroma. Retrieval fetches 12 candidates and prefers hand-checked passages (distance bonus 0.1), top 3.
 **Knowledge base (v5):** 224 hand-checked passages (`chunks.json`, K001–K193 and K200–K230) + 864 extracted passages (`scraped_chunks.json`). Not included in this run: Pag-IBIG passages K194–K195, the PDF crawl, and the thorough hand-read pass (K300–K356).
 **Questions:** the original 60 (T01–T50, H01–H10) plus 20 new ones for the new topics (V01–V20, `docs/test_questions_v5.csv`).
-**Scoring:** same 1–5 rubric as v1–v4 (`evaluation_v1_baseline.md`), one rater (Claude). Answers: `docs/evaluation_v5_results.md` (v5) and `docs/evaluation_control_results.md` (control). Scores and notes for v4, control and v5: `docs/scores_v5.csv`.
+**Scoring:** same 1–5 rubric as v1–v4 (`evaluation_v1_baseline.md`), one rater (an AI model). Answers: `docs/evaluation_v5_results.md` (v5) and `docs/evaluation_control_results.md` (control). Scores and notes for v4, control and v5: `docs/scores_v5.csv`.
 
 ## Results
 

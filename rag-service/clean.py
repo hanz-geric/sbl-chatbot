@@ -31,5 +31,10 @@ def clean_context(text):
     text = re.sub(r"[ \t]+([;,.])", r"\1", text)
     text = re.sub(r"[ \t]+\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
+    # A table's last row keeps its closing bar: without it the row is shown below the table as
+    # plain text with bars (found in the browser on "Where to go for help", 2026-12-03).
+    text = text.rstrip()
+    if text.rsplit("\n", 1)[-1].lstrip().startswith("|"):
+        return text if text.endswith("|") else text + " |"
     # Leftover punctuation at the end, but never a list marker that starts the passage.
     return re.sub(r"[\s\-:;|]+$", "", text).strip()

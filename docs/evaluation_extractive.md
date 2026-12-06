@@ -65,7 +65,7 @@ The testset was reclassified on 2026-12-02: T46, H07 and T49 changed from declin
 
 Current overall mean: 4.18/5. Historical v5 overall mean: 4.40/5. Current recorded response times are substantially lower.
 
-Treat score comparisons cautiously: v5 was scored by Claude, while current scores are Scorer A's human ratings. The system and evaluation environment also differ. Scorer A marked no answers as made-up; do not assume both evaluations used identical raters or conditions.
+Treat score comparisons cautiously: v5 was scored by an AI rater, while current scores are Scorer A's human ratings. The system and evaluation environment also differ. Scorer A marked no answers as made-up; do not assume both evaluations used identical raters or conditions.
 
 ## Questions with lower current scores than v5
 

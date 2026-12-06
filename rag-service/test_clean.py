@@ -64,3 +64,16 @@ def test_the_source_line_is_removed_now_that_the_card_shows_it():
     assert clean_context("Ask the office.\nSource: https://example.gov.ph") == "Ask the office."
     # A sentence that merely mentions a source stays.
     assert clean_context("The source of funds must be declared.") == "The source of funds must be declared."
+
+
+def test_a_table_keeps_the_closing_bar_of_its_last_row():
+    # Found in the browser (2026-12-03): the end-of-text trim took the last "|" of "Where to go
+    # for help", and the PLD row was shown below the table as plain text with bars.
+    text = "| Office | Contact |\n|---|---|\n| DTI | Cariño Street |\n| PLD | City Hall; (074) 637-4322 |"
+
+    assert clean_context(text).endswith("| PLD | City Hall; (074) 637-4322 |")
+
+
+def test_trailing_punctuation_after_ordinary_text_is_still_trimmed():
+    assert clean_context("Bring two valid IDs -\n") == "Bring two valid IDs"
+    assert clean_context("Fees:") == "Fees"

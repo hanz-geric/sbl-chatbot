@@ -1,6 +1,6 @@
 # Knowledge base: thorough hand-read pass (issue #29)
 
-Checked November 23–24, 2026. Official sites that block crawlers or that the crawler got nothing from were read by hand in the user's own Chrome (Claude in Chrome), one page at a time, five site groups read in parallel in separate tabs. No bot check, CAPTCHA, consent box or certificate error was bypassed, and nothing was downloaded (PDFs were read only when Chrome displayed their text).
+Checked November 23–24, 2026. Official sites that block crawlers or that the crawler got nothing from were read by hand in the user's own Chrome, one page at a time, five site groups read in parallel in separate tabs. No bot check, CAPTCHA, consent box or certificate error was bypassed, and nothing was downloaded (PDFs were read only when Chrome displayed their text).
 
 Result: **79 new passages, `K300`–`K378`**, in `rag-service/data/chunks.json` (303 hand-checked passages in total). `K357`–`K362` (La Trinidad) `K363`–`K367` (DOST SETUP guidelines, BIR EOPT flyer) and `K368`–`K378` (DOLE, Pag-IBIG and SEC PDFs saved by the user) were added in the follow-up on November 24, 2026 (see below). Each new passage is 300–800 characters and ends with its source URL and status. Wherever a passage gives an amount, it names the agency and the exact item in the same sentence.
 
@@ -106,7 +106,7 @@ K162, K194 and K195 were not touched. Section numbers added: 02.9–02.11, 05.5,
 
 ## Follow-up lookup of the sites that would not load (November 24, 2026)
 
-Retried in the Claude desktop app's built-in browser and searched the web for other official addresses. Nothing was downloaded; no bot check was passed.
+Retried in a separate built-in browser and searched the web for other official addresses. Nothing was downloaded; no bot check was passed.
 
 - **La Trinidad: found.** The town's real website is https://www.latrinidadbenguet.com (named on DTI's CMCI profile, https://cmci.dti.gov.ph/lgu-profile.php?lgu=La+Trinidad); latrinidad.gov.ph still has a certificate for another name (ERR_CERT_COMMON_NAME_INVALID). Read: BPLS page with its Citizen's Charter (undated; signed by a former mayor, so FOR VALIDATION), Treasury Office Citizen's Charter 2023, MHSO Citizen's Charter 2023, Contact Us. The charters are PDFs shown in the page's own viewer; their text was read from that viewer. → K357–K362; K055 and K133 updated. Fee amounts in the Treasury charter refer to the revenue code (Municipal Ordinance 24-2017) and were not given, so La Trinidad business tax amounts stay uncovered.
 - **baguio.gov.ph:** now redirects to main.baguio.gov.ph, which stays on its loading spinner (empty page, no console errors); infoboard.baguio.gov.ph does the same. Still nothing for the Baguio City CHSO, market, vendors or PESO. ebpls.baguio.gov.ph works but is already covered (K039–K044).
