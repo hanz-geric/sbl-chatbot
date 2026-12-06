@@ -39,7 +39,7 @@ Updated:
 
 ## Issue #29, Part B: hand-read pages (November 23, 2026)
 
-Read in the user's Chrome through Claude in Chrome, one page at a time (these sites block crawlers or bots):
+Read in the user's own Chrome, one page at a time (these sites block crawlers or bots):
 
 | Passages | Topic | Source |
 |---|---|---|
