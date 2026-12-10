@@ -150,7 +150,7 @@ The embedding model is downloaded on first use. An internet connection is needed
 .venv\Scripts\python.exe app.py
 ```
 
-3. Open http://127.0.0.1:5000/ in your browser.
+3. Open the address the app prints, normally http://127.0.0.1:5000/. If Windows has reserved port 5000, the app says so and uses the first free port of 5055, 8000 and 8080 instead.
 
 ### Running tests
 

@@ -1,5 +1,6 @@
 
 import json
+import socket
 import sqlite3
 
 import pytest
@@ -466,6 +467,45 @@ def test_page_has_the_sidebar_and_phone_menu_button(client):
     assert 'id="chatList"' in html
     assert 'id="menuButton"' in html
     assert "confirm(" in html
+
+
+def test_page_says_answers_are_not_legal_or_financial_advice(client):
+    html = client.get("/").get_data(as_text=True)
+
+    assert "not legal or financial advice" in html
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def test_a_port_that_cannot_be_used_is_skipped_for_the_next_one():
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        blocked = taken.getsockname()[1]
+        open_port = free_port()
+
+        assert app.usable_port((blocked, open_port)) == open_port
+
+
+def test_the_usual_port_is_kept_when_it_can_be_used():
+    open_port = free_port()
+
+    assert app.usable_port((open_port, 1)) == open_port
+
+
+def test_a_free_port_is_found_when_no_candidate_can_be_used():
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        blocked = taken.getsockname()[1]
+
+        port = app.usable_port((blocked,))
+
+    assert port not in (0, blocked)
 
 
 def test_a_fact_source_shows_the_date_it_was_checked(client):
