@@ -1,6 +1,7 @@
 import json
 import re
 import secrets
+import socket
 import sqlite3
 import time
 from pathlib import Path
@@ -15,6 +16,11 @@ BASE = Path(__file__).parent
 DB_PATH = BASE / "chat.db"
 SECRET_KEY = "sbl-chatbot-local"
 MAX_QUESTION_LENGTH = 500
+PORT = 5000
+# Windows can reserve port 5000 for its own services; app.run() then stops with "An attempt was
+# made to access a socket in a way forbidden by its access permissions" (found on a team laptop,
+# 2026-12-10). These are tried next, in order.
+FALLBACK_PORTS = (5055, 8000, 8080)
 
 app = Flask(__name__)
 app.secret_key = SECRET_KEY
@@ -286,7 +292,26 @@ def guided_checklist():
     return Response(text, mimetype="text/plain")
 
 
+def usable_port(candidates=(PORT, *FALLBACK_PORTS)):
+    """The first of the candidate ports this laptop lets the app listen on at 127.0.0.1. If none
+    can be used, any free port the system offers."""
+    for port in candidates:
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
 create_table()
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000)
+    port = usable_port()
+    if port != PORT:
+        print(f"Port {PORT} cannot be used on this computer, so the app is using port {port} instead.")
+    print(f"Open http://127.0.0.1:{port}/ in your browser.")
+    app.run(host="127.0.0.1", port=port)
